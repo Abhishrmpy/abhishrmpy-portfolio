@@ -3,11 +3,11 @@
 
   var STATES = ["unavailable", "loading", "data", "stale", "empty"];
   var PENDING_LABEL = {
-    unavailable: "Live data pending",
+    unavailable: "Live data unavailable",
     loading: "Loading live data",
     data: "Live data",
     stale: "Cached snapshot",
-    empty: "No activity yet",
+    empty: "No activity returned",
   };
   var UPDATED_LABEL = {
     unavailable: "Not connected yet",
@@ -16,27 +16,23 @@
     stale: "Last saved snapshot",
     empty: "Checked just now",
   };
+  var FETCH_TIMEOUT_MS = 15000;
+  var HEATMAP_WEEKS = 26;
+  var CARD_KIND = "github";
 
   var cards = {};
   var defaults = {};
-  var hasData = {};
+  var card = document.querySelector('[data-activity-card="' + CARD_KIND + '"]');
 
-  Array.prototype.forEach.call(document.querySelectorAll("[data-activity-card]"), function (card) {
-    var kind = card.getAttribute("data-activity-card");
-    if (!kind) {
-      return;
-    }
-    cards[kind] = card;
-    var note = card.querySelector("[data-state-note]");
-    var grid = card.querySelector("[data-heatmap-grid]");
-    var ring = card.querySelector(".leet-ring-wrap");
-    defaults[kind] = {
-      note: note ? note.textContent : "",
-      gridLabel: grid ? grid.getAttribute("aria-label") || "" : "",
-      ringLabel: ring ? ring.getAttribute("aria-label") || "" : "",
+  if (card) {
+    cards[CARD_KIND] = card;
+    var defaultNote = card.querySelector("[data-state-note]");
+    var defaultGrid = card.querySelector("[data-heatmap-grid]");
+    defaults[CARD_KIND] = {
+      note: defaultNote ? defaultNote.textContent : "",
+      gridLabel: defaultGrid ? defaultGrid.getAttribute("aria-label") || "" : "",
     };
-    hasData[kind] = false;
-  });
+  }
 
   function clamp(value, min, max) {
     return Math.min(max, Math.max(min, value));
@@ -55,19 +51,6 @@
     return null;
   }
 
-  function formatValue(value) {
-    if (value === null || value === undefined || value === "") {
-      return "\u2014";
-    }
-    if (typeof value === "number") {
-      return isFinite(value) ? String(value) : "\u2014";
-    }
-    if (typeof value === "string") {
-      return value.trim() || "\u2014";
-    }
-    return "\u2014";
-  }
-
   function toNumber(value) {
     if (value === null || value === undefined || value === "") {
       return null;
@@ -76,330 +59,328 @@
     return isFinite(num) ? num : null;
   }
 
-  function setField(card, field, value) {
-    Array.prototype.forEach.call(card.querySelectorAll('[data-field="' + field + '"]'), function (el) {
-      el.textContent = formatValue(value);
+  function formatCount(value) {
+    if (value === null || value === undefined || value === "") {
+      return "\u2014";
+    }
+    var num = toNumber(value);
+    if (num === null) {
+      return "\u2014";
+    }
+    return String(Math.max(0, Math.round(num)));
+  }
+
+  function setField(target, field, value) {
+    var text = formatCount(value);
+    Array.prototype.forEach.call(target.querySelectorAll('[data-field="' + field + '"]'), function (el) {
+      el.textContent = text;
     });
   }
 
-  function setHeatCells(card, contributions, state) {
-    var grid = card.querySelector("[data-heatmap-grid]");
+  function setTextField(target, field, value) {
+    Array.prototype.forEach.call(target.querySelectorAll('[data-field="' + field + '"]'), function (el) {
+      el.textContent = value === null || value === undefined || value === "" ? "\u2014" : String(value);
+    });
+  }
+
+  function parseIsoDate(value) {
+    if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+      return null;
+    }
+    var parsed = new Date(value + "T00:00:00Z");
+    if (isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value) {
+      return null;
+    }
+    return parsed;
+  }
+
+  function isoDate(value) {
+    return value.toISOString().slice(0, 10);
+  }
+
+  function addDays(value, days) {
+    var next = new Date(value.getTime());
+    next.setUTCDate(next.getUTCDate() + days);
+    return next;
+  }
+
+  function formatDate(value, includeYear) {
+    try {
+      return value.toLocaleDateString(undefined, {
+        month: "short",
+        day: "numeric",
+        year: includeYear ? "numeric" : undefined,
+        timeZone: "UTC",
+      });
+    } catch (error) {
+      return isoDate(value);
+    }
+  }
+
+  function formatPeriod(start, end) {
+    var sameYear = start.getUTCFullYear() === end.getUTCFullYear();
+    return formatDate(start, !sameYear) + " \u2013 " + formatDate(end, true);
+  }
+
+  function formatUpdated(value) {
+    if (typeof value !== "string" || !value.trim()) {
+      return "";
+    }
+    var parsed = new Date(value);
+    if (isNaN(parsed.getTime())) {
+      return "";
+    }
+    try {
+      return (
+        "Updated " +
+        parsed.toLocaleString(undefined, {
+          year: "numeric",
+          month: "short",
+          day: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: false,
+          timeZone: "UTC",
+        }) +
+        " UTC"
+      );
+    } catch (error) {
+      return "Updated " + parsed.toISOString().replace("T", " ").slice(0, 16) + " UTC";
+    }
+  }
+
+  function normalizePeriod(payload) {
+    var end = parseIsoDate(read(payload, ["period_end", "periodEnd"]));
+    if (!end) {
+      var now = new Date();
+      end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+    }
+    var start = parseIsoDate(read(payload, ["period_start", "periodStart"]));
+    if (!start) {
+      var currentSunday = addDays(end, -end.getUTCDay());
+      start = addDays(currentSunday, -(HEATMAP_WEEKS - 1) * 7);
+    } else if (start.getUTCDay() !== 0) {
+      var alignedSunday = addDays(end, -end.getUTCDay());
+      start = addDays(alignedSunday, -(HEATMAP_WEEKS - 1) * 7);
+    }
+    return { start: start, end: end };
+  }
+
+  function normalizeContributions(payload, period) {
+    var raw = read(payload, ["contributions", "contributionCalendar", "calendar"]);
+    var byDate = {};
+    var list = [];
+    var entries = Array.isArray(raw) ? raw : [];
+    entries.forEach(function (entry) {
+      if (!entry || typeof entry !== "object") {
+        return;
+      }
+      var parsedDate = parseIsoDate(read(entry, ["date", "day"]));
+      if (!parsedDate) {
+        return;
+      }
+      var dateKey = isoDate(parsedDate);
+      if (dateKey < isoDate(period.start) || dateKey > isoDate(period.end)) {
+        return;
+      }
+      var count = toNumber(read(entry, ["count", "contributions", "total"]));
+      if (count === null) {
+        return;
+      }
+      count = Math.max(0, Math.round(count));
+      var rawLevel = toNumber(entry.level);
+      var level =
+        rawLevel === null
+          ? count <= 0
+            ? 0
+            : count <= 2
+              ? 1
+              : count <= 4
+                ? 2
+                : count <= 7
+                  ? 3
+                  : 4
+          : clamp(Math.round(rawLevel), 0, 4);
+      var normalized = { date: dateKey, count: count, level: level };
+      byDate[dateKey] = normalized;
+      list.push(normalized);
+    });
+    list.sort(function (a, b) {
+      return a.date < b.date ? -1 : a.date > b.date ? 1 : 0;
+    });
+    return { byDate: byDate, list: list };
+  }
+
+  function createCell(period, entry, dateKey, delayIndex) {
+    var cell = document.createElement("span");
+    cell.className = "heat-cell";
+    if (dateKey > isoDate(period.end)) {
+      cell.className += " heat-cell--future";
+      cell.setAttribute("data-future", "true");
+      cell.setAttribute("data-level", "0");
+      return cell;
+    }
+    cell.setAttribute("data-date", dateKey);
+    if (!entry) {
+      cell.className += " heat-cell--missing";
+      cell.setAttribute("data-missing", "true");
+      cell.setAttribute("data-level", "0");
+      return cell;
+    }
+    cell.setAttribute("data-level", String(entry.level));
+    cell.setAttribute("data-count", String(entry.count));
+    cell.style.setProperty("--cell-delay", String(Math.min(delayIndex, 96)));
+    return cell;
+  }
+
+  function buildHeatmap(target, period, contributions) {
+    var grid = target.querySelector("[data-heatmap-grid]");
     if (!grid) {
       return;
     }
-    var cells = grid.querySelectorAll(".heat-cell");
-    var entries = Array.isArray(contributions) ? contributions : [];
-    Array.prototype.forEach.call(cells, function (cell, index) {
-      var entry = entries[index] || null;
-      var level = 0;
-      if (entry && typeof entry === "object") {
-        var count = toNumber(read(entry, ["count", "contributions", "total"]));
-        var rawLevel = toNumber(entry.level);
-        if (rawLevel !== null) {
-          level = clamp(Math.round(rawLevel), 0, 4);
-        } else if (count !== null) {
-          level = count <= 0 ? 0 : count <= 2 ? 1 : count <= 4 ? 2 : count <= 7 ? 3 : 4;
-        }
-        cell.setAttribute("data-level", String(level));
-        cell.style.setProperty("--cell-delay", String(Math.min(index, 96)));
-        var date = read(entry, ["date", "day"]);
-        if (typeof date === "string" && date) {
-          cell.setAttribute("data-date", date);
-        } else {
-          cell.removeAttribute("data-date");
-        }
-        if (count !== null) {
-          cell.setAttribute("data-count", String(count));
-        } else {
-          cell.removeAttribute("data-count");
-        }
-      } else {
-        cell.setAttribute("data-level", "0");
-        cell.style.removeProperty("--cell-delay");
-        cell.removeAttribute("data-date");
-        cell.removeAttribute("data-count");
-      }
-    });
-    if (state === "data") {
-      grid.setAttribute("aria-label", "GitHub contribution heatmap for the last 26 weeks");
-    } else if (state === "stale") {
-      grid.setAttribute(
-        "aria-label",
-        "GitHub contribution heatmap from the last saved snapshot for the last 26 weeks"
-      );
+    while (grid.firstChild) {
+      grid.removeChild(grid.firstChild);
     }
-  }
-
-  function setDifficulty(card, key, value) {
-    var label = card.querySelector('[data-field="' + key + '-label"]');
-    var bar = card.querySelector('[data-bar="' + key + '"]');
-    var solved = null;
-    var total = null;
-
-    if (value && typeof value === "object") {
-      solved = toNumber(read(value, ["solved", "count"]));
-      total = toNumber(read(value, ["total", "available"]));
-    } else {
-      solved = toNumber(value);
-    }
-
-    if (label) {
-      if (solved === null) {
-        label.textContent = "\u2014";
-      } else if (total !== null && total > 0) {
-        label.textContent = String(solved) + " / " + String(total);
-      } else {
-        label.textContent = String(solved);
+    var fragment = document.createDocumentFragment();
+    for (var week = 0; week < HEATMAP_WEEKS; week += 1) {
+      for (var day = 0; day < 7; day += 1) {
+        var date = addDays(period.start, week * 7 + day);
+        var dateKey = isoDate(date);
+        var entry = contributions.byDate[dateKey] || null;
+        fragment.appendChild(createCell(period, entry, dateKey, week * 7 + day));
       }
     }
-
-    if (bar) {
-      var progress = solved !== null && total !== null && total > 0 ? clamp(solved / total, 0, 1) : 0;
-      bar.style.setProperty("--bar-progress", progress.toFixed(3));
-    }
-
-    return { solved: solved, total: total };
+    grid.appendChild(fragment);
   }
 
-  function resetVisuals(kind) {
-    var card = cards[kind];
-    if (!card) {
+  function clearHeatmap(target) {
+    var grid = target.querySelector("[data-heatmap-grid]");
+    if (!grid) {
       return;
     }
-    hasData[kind] = false;
-
-    if (kind === "github") {
-      setField(card, "total-contributions", "\u2014");
-      setField(card, "current-streak", "\u2014");
-      setField(card, "longest-streak", "\u2014");
-      setField(card, "repositories", "\u2014");
-      var grid = card.querySelector("[data-heatmap-grid]");
-      if (grid) {
-        Array.prototype.forEach.call(grid.querySelectorAll(".heat-cell"), function (cell) {
-          cell.setAttribute("data-level", "0");
-          cell.style.removeProperty("--cell-delay");
-          cell.removeAttribute("data-date");
-          cell.removeAttribute("data-count");
-        });
-      }
-      var tooltip = card.querySelector("[data-heatmap-tooltip]");
-      if (tooltip) {
-        tooltip.textContent = "";
-      }
-    } else if (kind === "leetcode") {
-      setField(card, "solved-total", "\u2014");
-      setField(card, "leetcode-streak", "\u2014");
-      setField(card, "leetcode-active", "\u2014");
-      ["easy", "medium", "hard"].forEach(function (key) {
-        var label = card.querySelector('[data-field="' + key + '-label"]');
-        if (label) {
-          label.textContent = "\u2014";
-        }
-        var bar = card.querySelector('[data-bar="' + key + '"]');
-        if (bar) {
-          bar.style.setProperty("--bar-progress", "0");
-        }
-      });
-      var ring = card.querySelector("[data-ring]");
-      if (ring) {
-        ring.style.setProperty("--ring-progress", "0");
-      }
+    while (grid.firstChild) {
+      grid.removeChild(grid.firstChild);
+    }
+    var tooltip = target.querySelector("[data-heatmap-tooltip]");
+    if (tooltip) {
+      tooltip.textContent = "";
     }
   }
 
-  function applyAria(kind, state, payload) {
-    var card = cards[kind];
-    if (!card) {
-      return;
-    }
-    var grid = card.querySelector("[data-heatmap-grid]");
-    var ringWrap = card.querySelector(".leet-ring-wrap");
-
-    if (kind === "github" && grid) {
-      if (state === "empty") {
-        grid.setAttribute("aria-label", "GitHub contribution heatmap \u2014 no public activity recorded yet");
-      } else if (state === "unavailable" || state === "loading") {
-        grid.setAttribute("aria-label", defaults[kind].gridLabel);
-      }
-    }
-
-    if (kind === "leetcode" && ringWrap) {
-      if (state === "data" || state === "stale") {
-        var solved = payload ? toNumber(read(payload, ["solvedTotal", "solved_total", "totalSolved"])) : null;
-        var total = payload
-          ? toNumber(read(payload, ["totalProblems", "total_problems", "total", "problemTotal"]))
-          : null;
-        if (total === null && payload) {
-          ["easy", "medium", "hard"].forEach(function (key) {
-            var item = payload[key];
-            if (item && typeof item === "object") {
-              var itemTotal = toNumber(read(item, ["total", "available"]));
-              if (itemTotal !== null) {
-                total = (total || 0) + itemTotal;
-              }
-            }
-          });
-        }
-        if (solved !== null && total !== null) {
-          var suffix = state === "stale" ? " from the last saved snapshot" : "";
-          ringWrap.setAttribute(
-            "aria-label",
-            "LeetCode solved-problem ring: " + solved + " of " + total + " solved" + suffix
-          );
-        } else {
-          ringWrap.setAttribute("aria-label", "LeetCode solved-problem ring");
-        }
-      } else if (state === "empty") {
-        ringWrap.setAttribute(
-          "aria-label",
-          "LeetCode solved-problem ring \u2014 no public activity recorded yet"
-        );
-      } else {
-        ringWrap.setAttribute("aria-label", defaults[kind].ringLabel);
-      }
-    }
+  function resetVisuals(target) {
+    setField(target, "total-contributions", null);
+    setField(target, "current-streak", null);
+    setField(target, "longest-streak", null);
+    setField(target, "repositories", null);
+    setTextField(target, "period", "\u2014");
+    clearHeatmap(target);
   }
 
-  function populateGithub(card, payload) {
-    setField(
-      card,
-      "total-contributions",
-      read(payload, ["totalContributions", "total_contributions", "contributionsTotal"])
-    );
-    setField(card, "current-streak", read(payload, ["currentStreak", "current_streak", "streak"]));
-    setField(card, "longest-streak", read(payload, ["longestStreak", "longest_streak"]));
-    setField(card, "repositories", read(payload, ["repositories", "publicRepos", "public_repos", "repoCount"]));
-
-    var contributions = read(payload, ["contributions", "contributionCalendar", "calendar"]);
-    setHeatCells(card, contributions, card.getAttribute("data-state") || "unavailable");
-  }
-
-  function populateLeetcode(card, payload) {
-    var solvedTotal = read(payload, ["solvedTotal", "solved_total", "totalSolved"]);
-    setField(card, "solved-total", solvedTotal);
-
-    var easy = setDifficulty(card, "easy", payload.easy);
-    var medium = setDifficulty(card, "medium", payload.medium);
-    var hard = setDifficulty(card, "hard", payload.hard);
-
-    var total = toNumber(read(payload, ["totalProblems", "total_problems", "total", "problemTotal"]));
-    if (total === null) {
-      var sumTotal = 0;
-      var hasTotal = false;
-      [easy, medium, hard].forEach(function (item) {
-        if (item.total !== null) {
-          sumTotal += item.total;
-          hasTotal = true;
-        }
-      });
-      if (hasTotal) {
-        total = sumTotal;
-      }
-    }
-
-    var solvedNumber = toNumber(solvedTotal);
-    if (solvedNumber === null) {
-      var sumSolved = 0;
-      var hasSolved = false;
-      [easy, medium, hard].forEach(function (item) {
-        if (item.solved !== null) {
-          sumSolved += item.solved;
-          hasSolved = true;
-        }
-      });
-      if (hasSolved) {
-        solvedNumber = sumSolved;
-      }
-    }
-
-    var ring = card.querySelector("[data-ring]");
-    if (ring) {
-      var progress = solvedNumber !== null && total !== null && total > 0 ? clamp(solvedNumber / total, 0, 1) : 0;
-      ring.style.setProperty("--ring-progress", progress.toFixed(3));
-    }
-
-    setField(card, "leetcode-streak", read(payload, ["currentStreak", "current_streak", "streak"]));
-    setField(card, "leetcode-active", read(payload, ["activeDays", "active_days"]));
-  }
-
-  function setState(kind, state, options) {
-    var card = cards[kind];
-    if (!card) {
+  function applyState(kind, state, options) {
+    var target = cards[kind];
+    if (!target) {
       return "unavailable";
     }
     if (STATES.indexOf(state) === -1) {
       state = "unavailable";
     }
     options = options || {};
+    target.setAttribute("data-state", state);
 
-    if ((state === "data" || state === "stale") && options.payload) {
-      return render(kind, options.payload, { stale: state === "stale", updated: options.updated, note: options.note });
-    }
-
-    if (state === "unavailable" || state === "empty") {
-      resetVisuals(kind);
-    }
-
-    card.setAttribute("data-state", state);
-
-    var note = card.querySelector("[data-state-note]");
+    var note = target.querySelector("[data-state-note]");
     if (note) {
       if (typeof options.note === "string" && options.note) {
         note.textContent = options.note;
       } else if (state === "loading") {
-        note.textContent = "Refreshing live activity data\u2026 Placeholders stay in place until the integration returns.";
+        note.textContent = "Refreshing GitHub activity from the server\u2026";
       } else if (state === "empty") {
-        note.textContent = "No public activity was found for this profile yet.";
+        note.textContent = "GitHub returned no contribution days for this 26-week window.";
       } else if (state === "stale") {
         note.textContent =
           "Showing the last saved snapshot. A fresh refresh could not be completed, so these values may be out of date.";
       } else {
-        note.textContent = defaults[kind].note;
+        note.textContent = defaults[kind] ? defaults[kind].note : "";
       }
     }
 
-    var pending = card.querySelector(".activity-pending");
+    var pending = target.querySelector(".activity-pending");
     if (pending) {
       pending.textContent = PENDING_LABEL[state];
     }
+    setTextField(target, "updated", UPDATED_LABEL[state]);
 
-    if (state === "data") {
-      setField(card, "updated", options.updated || UPDATED_LABEL.data);
-    } else if (state === "stale") {
-      setField(card, "updated", options.updated || UPDATED_LABEL.stale);
-    } else {
-      setField(card, "updated", UPDATED_LABEL[state]);
+    var grid = target.querySelector("[data-heatmap-grid]");
+    if (grid) {
+      if (state === "empty") {
+        grid.setAttribute(
+          "aria-label",
+          "GitHub contribution calendar \u2014 no activity data returned for the last 26 weeks"
+        );
+      } else {
+        grid.setAttribute("aria-label", defaults[kind] ? defaults[kind].gridLabel : "GitHub contribution heatmap");
+      }
     }
-
-    applyAria(kind, state, null);
     return state;
   }
 
+  function setState(kind, state, options) {
+    var target = cards[kind];
+    if (!target) {
+      return "unavailable";
+    }
+    options = options || {};
+    if ((state === "data" || state === "stale") && options.payload) {
+      return render(kind, options.payload, {
+        stale: state === "stale",
+        updated: options.updated,
+        note: options.note,
+      });
+    }
+    if (state === "unavailable" || state === "empty") {
+      resetVisuals(target);
+    }
+    return applyState(kind, state, options);
+  }
+
   function render(kind, payload, options) {
-    var card = cards[kind];
-    if (!card) {
+    var target = cards[kind];
+    if (!target) {
       return "unavailable";
     }
     if (!payload || typeof payload !== "object") {
-      return setState(kind, "empty", options);
+      return setState(kind, "unavailable", options);
     }
-
     options = options || {};
     var stale = Boolean(options.stale || payload.stale);
-    var state = stale ? "stale" : "data";
-
-    resetVisuals(kind);
-    hasData[kind] = true;
-
-    if (kind === "github") {
-      populateGithub(card, payload);
-    } else if (kind === "leetcode") {
-      populateLeetcode(card, payload);
+    var period = normalizePeriod(payload);
+    var contributions = normalizeContributions(payload, period);
+    var rawTotal = toNumber(read(payload, ["total_contributions", "totalContributions", "contributionsTotal"]));
+    if (rawTotal === null) {
+      rawTotal = contributions.list.reduce(function (sum, item) {
+        return sum + item.count;
+      }, 0);
     }
 
-    card.setAttribute("data-state", state);
+    if (contributions.list.length === 0 && rawTotal <= 0) {
+      resetVisuals(target);
+      var emptyState = applyState(kind, "empty", options);
+      setTextField(target, "updated", UPDATED_LABEL.empty);
+      return emptyState;
+    }
 
-    var note = card.querySelector("[data-state-note]");
+    resetVisuals(target);
+    var state = stale ? "stale" : "data";
+    target.setAttribute("data-state", state);
+
+    setField(target, "total-contributions", rawTotal);
+    setField(target, "current-streak", read(payload, ["current_streak", "currentStreak", "streak"]));
+    setField(target, "longest-streak", read(payload, ["longest_streak", "longestStreak"]));
+    setField(target, "repositories", read(payload, ["repositories", "publicRepos", "public_repos", "repoCount"]));
+    setTextField(target, "period", formatPeriod(period.start, period.end));
+
+    buildHeatmap(target, period, contributions);
+
+    var note = target.querySelector("[data-state-note]");
     if (note) {
       if (typeof options.note === "string" && options.note) {
         note.textContent = options.note;
@@ -409,26 +390,27 @@
       }
     }
 
-    var pending = card.querySelector(".activity-pending");
+    var pending = target.querySelector(".activity-pending");
     if (pending) {
       pending.textContent = PENDING_LABEL[state];
     }
 
-    setField(card, "updated", options.updated || read(payload, ["updated", "updatedAt", "updated_at"]) || UPDATED_LABEL[state]);
-    applyAria(kind, state, payload);
-
-    if (kind === "github") {
-      var grid = card.querySelector("[data-heatmap-grid]");
-      if (grid) {
-        grid.setAttribute(
-          "aria-label",
-          stale
-            ? "GitHub contribution heatmap from the last saved snapshot for the last 26 weeks"
-            : "GitHub contribution heatmap for the last 26 weeks"
-        );
-      }
+    var updatedRaw = read(payload, ["updated_at", "updatedAt", "updated"]);
+    var updatedText = formatUpdated(updatedRaw);
+    if (!updatedText) {
+      updatedText = options.updated || UPDATED_LABEL[state];
     }
+    setTextField(target, "updated", updatedText);
 
+    var grid = target.querySelector("[data-heatmap-grid]");
+    if (grid) {
+      grid.setAttribute(
+        "aria-label",
+        stale
+          ? "GitHub contribution calendar from the last saved snapshot for the last 26 weeks"
+          : "GitHub contribution calendar for the last 26 weeks"
+      );
+    }
     return state;
   }
 
@@ -442,49 +424,125 @@
     return "unavailable";
   }
 
-  Object.keys(cards).forEach(function (kind) {
-    var card = cards[kind];
-    var grid = card.querySelector("[data-heatmap-grid]");
-    var tooltip = card.querySelector("[data-heatmap-tooltip]");
+  function requestActivity() {
+    var controller = typeof window.AbortController === "function" ? new window.AbortController() : null;
+    var timer = controller
+      ? window.setTimeout(function () {
+          controller.abort();
+        }, FETCH_TIMEOUT_MS)
+      : 0;
+    var options = {
+      method: "GET",
+      headers: { Accept: "application/json" },
+      credentials: "same-origin",
+      cache: "no-store",
+    };
+    if (controller) {
+      options.signal = controller.signal;
+    }
+    return window
+      .fetch("/api/activity/github", options)
+      .then(function (response) {
+        return response.text().then(function (text) {
+          var data = null;
+          try {
+            data = text ? JSON.parse(text) : null;
+          } catch (error) {
+            data = null;
+          }
+          if (!response.ok) {
+            var failure = new Error("GitHub activity request failed");
+            failure.status = response.status;
+            failure.code = data && data.error ? data.error.code : null;
+            throw failure;
+          }
+          if (!data || typeof data !== "object") {
+            throw new Error("GitHub activity response was malformed");
+          }
+          return data;
+        });
+      })
+      .then(function (payload) {
+        return render(CARD_KIND, payload);
+      })
+      .catch(function (error) {
+        var message = "GitHub activity could not be loaded. Check your connection and try again later.";
+        if (error && error.name === "AbortError") {
+          message = "GitHub activity took too long to load. Please try again later.";
+        } else if (error && error.code === "github_not_configured") {
+          message = "GitHub activity is not configured yet.";
+        } else if (error && (error.status === 502 || error.status === 503)) {
+          message = "Live GitHub activity is temporarily unavailable. Please try again later.";
+        } else if (error && error.status === 404) {
+          message = "GitHub activity endpoint was not found.";
+        }
+        setState(CARD_KIND, "unavailable", { note: message });
+        return "unavailable";
+      })
+      .finally(function () {
+        if (timer) {
+          window.clearTimeout(timer);
+        }
+      });
+  }
 
-    if (grid && tooltip) {
-      grid.addEventListener("pointerover", function (event) {
+  function loadActivity() {
+    if (!card) {
+      return Promise.resolve("unavailable");
+    }
+    if (typeof window.fetch !== "function") {
+      return Promise.resolve(
+        setState(CARD_KIND, "unavailable", {
+          note: "This browser cannot load live GitHub activity because fetch is unavailable.",
+        })
+      );
+    }
+    setState(CARD_KIND, "loading");
+    return requestActivity();
+  }
+
+  if (card) {
+    var heatmapGrid = card.querySelector("[data-heatmap-grid]");
+    var tooltip = card.querySelector("[data-heatmap-tooltip]");
+    if (heatmapGrid && tooltip) {
+      heatmapGrid.addEventListener("pointerover", function (event) {
         var target = event.target && event.target.closest ? event.target.closest(".heat-cell") : null;
         if (!target) {
           return;
         }
-        var state = card.getAttribute("data-state");
-        if (state !== "data" && state !== "stale") {
+        if (target.getAttribute("data-future") === "true") {
           tooltip.textContent = "";
           return;
         }
-        if (!target.hasAttribute("data-date") && !target.hasAttribute("data-count")) {
+        var date = target.getAttribute("data-date");
+        if (!date) {
           tooltip.textContent = "";
+          return;
+        }
+        if (target.getAttribute("data-missing") === "true") {
+          tooltip.textContent = "No data reported for " + date;
           return;
         }
         var count = toNumber(target.getAttribute("data-count")) || 0;
-        var date = target.getAttribute("data-date") || "date unavailable";
-        tooltip.textContent =
-          String(count) + " contribution" + (count === 1 ? "" : "s") + " \u00b7 " + date;
+        tooltip.textContent = String(count) + " contribution" + (count === 1 ? "" : "s") + " \u00b7 " + date;
       });
-
-      grid.addEventListener("pointerleave", function () {
+      heatmapGrid.addEventListener("pointerleave", function () {
         tooltip.textContent = "";
       });
     }
-
-    var initial = card.getAttribute("data-state");
-    setState(kind, STATES.indexOf(initial) === -1 ? "unavailable" : initial);
-  });
+  }
 
   window.AbhiActivity = {
     states: STATES.slice(),
     setState: setState,
     render: render,
     reset: reset,
+    refresh: loadActivity,
     getState: function (kind) {
-      var card = cards[kind];
-      return card ? card.getAttribute("data-state") || "unavailable" : null;
+      var target = cards[kind];
+      return target ? target.getAttribute("data-state") || "unavailable" : null;
     },
   };
+
+  loadActivity();
 })();

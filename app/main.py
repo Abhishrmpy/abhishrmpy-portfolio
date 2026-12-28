@@ -8,9 +8,11 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from app.api import activity as activity_api
 from app.api import health as health_api
 from app.config import Settings
 from app.errors import register_exception_handlers
+from app.github import GitHubActivityService
 from app.knowledge import KnowledgeRepository
 from app.logging_config import configure_logging
 from app.middleware import (
@@ -29,6 +31,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings()
     configure_logging(settings.log_level, settings.log_json)
     repository = KnowledgeRepository(settings.knowledge_dir)
+    github_activity = GitHubActivityService(settings)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -40,6 +43,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "version": settings.app_version,
                 "docs_enabled": settings.docs_enabled,
                 "llm_enabled": settings.llm_enabled,
+                "github_configured": settings.github_configured,
             },
         )
         try:
@@ -58,6 +62,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.settings = settings
     app.state.knowledge = repository
+    app.state.github_activity = github_activity
     app.state.templates = create_templates(settings.templates_dir)
 
     register_exception_handlers(app)
@@ -70,6 +75,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.mount("/static", StaticFiles(directory=settings.static_dir), name="static")
     app.include_router(health_api.router)
+    app.include_router(activity_api.router)
     app.include_router(web_routes.router)
 
     return app

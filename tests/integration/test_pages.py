@@ -21,6 +21,8 @@ def make_settings(**overrides: object) -> Settings:
         "knowledge_dir": KNOWLEDGE_DIR,
         "app_env": "test",
         "log_json": True,
+        "github_token": None,
+        "openrouter_api_key": None,
         "_env_file": None,
     }
     defaults.update(overrides)
@@ -396,15 +398,200 @@ def test_chat_preview_preserves_composer_and_safe_visual_markup() -> None:
         "Tell me about yourself",
         "Ask anything about Abhishek...",
         "data-glyph-canvas",
-        'id="particle-canvas"',
+        'class="ai-ambient-gradient" aria-hidden="true"',
         "Preview interface",
     ]:
         assert phrase in body
 
+    assert 'id="particle-canvas"' not in body
+    assert 'class="ai-visual"' not in body
+    assert "ai-gradient-core" not in body
+    assert "ai-gradient-ring" not in body
+    assert "data-theme-toggle" not in body
     assert script.status_code == 200
     assert "AbhiGlyph" in script.text
     assert "getUserMedia" not in script.text
     assert "innerHTML" not in script.text
+
+
+def test_ambient_gradient_matches_approved_visual_contract() -> None:
+    with TestClient(make_app()) as client:
+        chat = client.get("/chat")
+        css = client.get("/static/css/m2.css").text
+        theme_init = client.get("/static/js/theme-init.js").text
+
+    body = chat.text
+    assert chat.status_code == 200
+    assert '<div class="ai-ambient-gradient" aria-hidden="true"></div>' in body
+    assert body.index('class="ai-ambient-gradient"') < body.index("data-conversation")
+    assert "ai-visual" not in body
+    assert "particle-canvas" not in body
+    assert "data-theme-toggle" not in body
+
+    lowered = css.lower()
+    for token in ("#0d100e", "#67301c", "#b84b17", "#ff9b43", "#ffe0b9"):
+        assert token in lowered
+    assert ".ai-ambient-gradient {" in css
+    assert "linear-gradient(transparent, black 24%, black 68%, transparent)" in css
+    assert "linear-gradient(90deg, transparent, black 18%, black 82%, transparent)" in css
+    assert "mask-composite: intersect;" in css
+    assert "-webkit-mask-composite: source-in;" in css
+    assert "inset: -15%;" in css
+    assert "filter: blur(30px);" in css
+    assert "animation: abhi-ambient-drift 9s ease-in-out infinite alternate;" in css
+    assert "animation: abhi-ambient-drift 12s ease-in-out infinite alternate-reverse;" in css
+    assert "@keyframes abhi-ambient-drift" in css
+    assert "background: transparent;" in css
+    assert "background-image: none;" in css
+    assert "border-color: transparent;" in css
+    assert "box-shadow: none;" in css
+    assert 'html[data-motion="paused"] .ai-ambient-gradient::before' in css
+    assert 'html[data-motion="paused"] .ai-ambient-gradient::after' in css
+    assert "ai-gradient-core" not in css
+    assert "ai-gradient-ring" not in css
+    assert "dataset.theme" in theme_init
+    assert "portfolio:themechange" in client_main_js()
+
+
+def client_main_js() -> str:
+    with TestClient(make_app()) as client:
+        return client.get("/static/js/main.js").text
+
+
+def test_skills_orbit_uses_clickable_python_core_without_toggle_button() -> None:
+    with TestClient(make_app()) as client:
+        home = client.get("/")
+        css = client.get("/static/css/m2.css").text
+        script = client.get("/static/js/orbit.js").text
+
+    assert home.status_code == 200
+    body = home.text
+    assert 'id="skills-orbit"' in body
+    assert 'class="orbit-center orbit-core"' in body
+    assert 'type="button"' in body
+    assert "data-orbit-toggle" in body
+    assert 'aria-expanded="false"' in body
+    assert 'aria-controls="skills-orbit"' in body
+    assert 'aria-label="Expand technology skills"' in body
+    assert 'class="orbit-toggle"' not in body
+    assert "orbit-toggle-open" not in body
+    assert ".orbit-toggle" not in css
+    orbit_stage = re.search(r"\.orbit-stage \{[^}]*\}", css)
+    assert orbit_stage is not None
+    orbit_stage_rule = orbit_stage.group(0)
+    assert "background: transparent;" in orbit_stage_rule
+    assert "background-image: none;" in orbit_stage_rule
+    assert "border-color: transparent;" in orbit_stage_rule
+    assert "box-shadow: none;" in orbit_stage_rule
+    assert "radial-gradient" not in orbit_stage_rule
+    assert "var(--paper-raised)" not in orbit_stage_rule
+    assert "Click, tap, or press Enter or Space" in body
+    assert "pointerenter" not in script
+    assert "pointerleave" not in script
+    assert "mouseenter" not in script
+    assert "focusin" not in script
+    assert 'orbit.classList.toggle("is-expanded", expanded);' in script
+    assert 'toggle.setAttribute("aria-expanded"' in script
+    assert 'toggle.dataset.orbitInitialized === "true"' in script
+    assert "setExpanded(false);" in script
+    assert 'toggle.addEventListener("click"' in script
+    assert 'document.addEventListener("DOMContentLoaded"' in script
+    assert "AbhiAI" in client_chat_js()
+
+
+def client_chat_js() -> str:
+    with TestClient(make_app()) as client:
+        return client.get("/static/js/chat.js").text
+
+
+def test_theme_specific_monochrome_icon_variants_and_pairs() -> None:
+    root = Path(__file__).resolve().parents[2]
+    source_dir = root / "static" / "icons"
+    monochrome = [
+        "cplusplus.svg",
+        "fastapi.svg",
+        "git.svg",
+        "github.svg",
+        "json.svg",
+        "linux.svg",
+        "openapi.svg",
+        "postgresql.svg",
+        "postman.svg",
+        "pydantic.svg",
+        "sqlalchemy.svg",
+        "swagger.svg",
+        "vscode.svg",
+        "windows.svg",
+    ]
+    used_in_orbit = [
+        "fastapi",
+        "postgresql",
+        "sqlalchemy",
+        "pydantic",
+        "cplusplus",
+        "git",
+        "github",
+        "postman",
+        "swagger",
+        "openapi",
+        "linux",
+        "vscode",
+        "json",
+    ]
+
+    with TestClient(make_app()) as client:
+        home = client.get("/")
+        css = client.get("/static/css/m2.css").text
+        theme_init = client.get("/static/js/theme-init.js").text
+        for filename in monochrome:
+            source = (source_dir / filename).read_text(encoding="utf-8")
+            for theme, color in (("light", "#171717"), ("dark", "#FFFFFF")):
+                response = client.get(f"/static/icons/{theme}/{filename}")
+                assert response.status_code == 200
+                assert response.headers["Content-Type"].startswith("image/svg+xml")
+                generated = response.text
+                assert f'viewBox="{source_viewbox(source)}"' in generated
+                assert color in generated
+                assert "#000000" not in generated
+                assert "url(" not in generated
+
+        for slug in used_in_orbit:
+            light = client.get(f"/static/icons/light/{slug}.svg")
+            dark = client.get(f"/static/icons/dark/{slug}.svg")
+            assert light.status_code == 200
+            assert dark.status_code == 200
+            assert f"/static/icons/light/{slug}.svg" in home.text
+            assert f"/static/icons/dark/{slug}.svg" in home.text
+
+        python = client.get("/static/icons/python.svg")
+        assert python.status_code == 200
+        assert "#387EB8" in python.text
+        assert "#FFE052" in python.text
+        assert client.get("/static/icons/light/python.svg").status_code == 404
+        assert client.get("/static/icons/dark/python.svg").status_code == 404
+
+    assert 'class="skill-logo-pair"' in home.text
+    assert 'class="skill-logo-light"' in home.text
+    assert 'class="skill-logo-dark"' in home.text
+    assert 'src="/static/icons/python.svg"' in home.text
+    assert 'role="img" aria-label="GitHub"' in home.text
+    assert ".skill-logo-pair" in css
+    assert ".skill-logo-light {" in css
+    assert ".skill-logo-dark {" in css
+    assert '[data-theme="dark"] .skill-logo-light' in css
+    assert '[data-theme="dark"] .skill-logo-dark' in css
+    assert ".skill-logo-pair .skill-logo-light {" in css
+    assert ".skill-logo-pair .skill-logo-dark {" in css
+    assert ".tech-icon" not in css
+    assert "mask: url(" not in css
+    assert "dataset.theme" in theme_init
+    assert "localStorage" in theme_init
+
+
+def source_viewbox(source: str) -> str:
+    match = re.search(r'viewBox="([^"]+)"', source)
+    assert match is not None
+    return match.group(1)
 
 
 def test_profile_photo_served_with_right_headers() -> None:

@@ -19,8 +19,8 @@
 
 ## Class XII
 
-- **Board:** Bihar School Examination Board
+- **Board:** Nagaland Board of School Education (NBSE)
 
 ## Class X
 
-- **Board:** Bihar School Examination Board
+- **Board:** Nagaland Board of School Education (NBSE)

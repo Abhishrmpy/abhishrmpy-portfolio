@@ -274,13 +274,9 @@
       {% set center_name = 'Python' if 'Python' in ns.skill_names else (ns.skill_names[0] if ns.skill_names else '') %}
 
       <div class="orbit-wrap">
-        <div class="orbit-stage" data-orbit data-expanded="false">
+        <div class="orbit-stage" id="skills-orbit" data-orbit data-expanded="false">
           <div class="orbit-toolbar">
             <p class="orbit-caption mini-label">Stacked by default · expands into orbit</p>
-            <button class="orbit-toggle" type="button" data-orbit-toggle aria-expanded="false" aria-controls="orbit-field">
-              <span class="orbit-toggle-open">Expand orbit</span>
-              <span class="orbit-toggle-close">Collapse orbit</span>
-            </button>
           </div>
 
           <div class="orbit-field" id="orbit-field" data-orbit-field>
@@ -313,14 +309,14 @@
             </div>
 
             {% if center_name %}
-            <div class="orbit-center">
+            <button class="orbit-center orbit-core" type="button" data-orbit-toggle data-orbit-center aria-expanded="false" aria-controls="skills-orbit" aria-label="Expand technology skills">
               <span class="orbit-center-icon">{{ tech_icon(center_name, 'PY') }}</span>
               <span class="orbit-center-label">{{ center_name }}</span>
-            </div>
+            </button>
             {% endif %}
           </div>
 
-          <p class="orbit-hint">Hover, focus or tap to expand the orbit. The full readable list sits below.</p>
+          <p class="orbit-hint">Click, tap, or press Enter or Space on the {{ center_name or 'center' }} logo to expand the orbit. The full readable list sits below.</p>
         </div>
 
         <div class="skills-index" aria-label="Complete technical skills">
@@ -485,95 +481,48 @@
         </div>
       </header>
 
-      <div class="activity-grid">
-        <article class="activity-card activity-card--github" data-activity-card="github" data-state="unavailable" aria-labelledby="activity-github-title">
-          <header class="activity-head">
-            <span class="activity-logo activity-logo--github" aria-hidden="true">{{ icon('github', 22) }}</span>
-            <div>
-              <h3 id="activity-github-title">GitHub</h3>
-              {% if github %}<p class="activity-handle">{{ github.display }}</p>{% endif %}
-            </div>
-            {% if github %}
-            <a class="activity-profile-link" href="{{ github.href }}" target="_blank" rel="noopener noreferrer" title="{{ github.platform }}">View profile {{ icon('arrow-up-right', 14) }}</a>
-            {% endif %}
-          </header>
-
-          <p class="activity-state-note" data-state-note>Live data is not connected yet. Every number and heatmap cell below is a placeholder until the M2.1 integration.</p>
-
-          <div class="activity-skeleton" aria-hidden="true"><span></span><span></span><span></span></div>
-
-          <div class="heatmap-wrap" data-heatmap>
-            <div class="heatmap-grid" data-heatmap-grid role="img" aria-label="GitHub contribution heatmap placeholder — live data is not connected yet">
-              {% for week in range(26) %}
-              {% for day in range(7) %}
-              <span class="heat-cell" data-level="0"></span>
-              {% endfor %}
-              {% endfor %}
-            </div>
-            <div class="heatmap-legend" aria-hidden="true">
-              <span>Less</span>
-              <i data-level="0"></i><i data-level="1"></i><i data-level="2"></i><i data-level="3"></i><i data-level="4"></i>
-              <span>More</span>
-            </div>
+      <article class="activity-card activity-card--github activity-notebook" data-activity-card="github" data-state="unavailable" aria-labelledby="activity-github-title">
+        <header class="activity-head">
+          <span class="activity-logo activity-logo--github" aria-hidden="true">{{ icon('github', 22) }}</span>
+          <div>
+            <h3 id="activity-github-title">GitHub</h3>
+            {% if github %}<p class="activity-handle">{{ github.display }}</p>{% endif %}
           </div>
+          {% if github %}
+          <a class="activity-profile-link" href="{{ github.href }}" target="_blank" rel="noopener noreferrer" title="{{ github.platform }}">View profile {{ icon('arrow-up-right', 14) }}</a>
+          {% endif %}
+        </header>
 
-          <dl class="activity-stats">
-            <div><dt>Total contributions</dt><dd data-field="total-contributions">—</dd></div>
-            <div><dt>Current streak</dt><dd data-field="current-streak">—</dd></div>
-            <div><dt>Longest streak</dt><dd data-field="longest-streak">—</dd></div>
-            <div><dt>Repositories</dt><dd data-field="repositories">—</dd></div>
-          </dl>
+        <p class="activity-state-note" data-state-note>Enable JavaScript to load the live GitHub activity notebook entry.</p>
 
-          <p class="activity-updated"><span data-field="updated">Not connected yet</span> · <span class="activity-pending">Live data pending</span></p>
-          <p class="activity-tooltip" data-heatmap-tooltip role="status" aria-live="polite"></p>
-        </article>
+        <div class="activity-skeleton" aria-hidden="true"><span></span><span></span><span></span></div>
 
-        <article class="activity-card activity-card--leetcode" data-activity-card="leetcode" data-state="unavailable" aria-labelledby="activity-leetcode-title">
-          <header class="activity-head">
-            <span class="activity-logo activity-logo--leetcode" aria-hidden="true">{{ icon('leetcode', 22) }}</span>
-            <div>
-              <h3 id="activity-leetcode-title">LeetCode</h3>
-              {% if leetcode %}<p class="activity-handle">{{ leetcode.display }}</p>{% endif %}
-            </div>
-            {% if leetcode %}
-            <a class="activity-profile-link" href="{{ leetcode.href }}" target="_blank" rel="noopener noreferrer" title="{{ leetcode.platform }}">View profile {{ icon('arrow-up-right', 14) }}</a>
-            {% endif %}
-          </header>
+        <div class="activity-window">
+          <p class="activity-window-label">26-week contribution calendar <span>Sunday–Saturday · <span data-field="period">—</span></span></p>
+          <p class="activity-window-note">Mapped by real date from GitHub's contribution calendar, never by array position.</p>
+        </div>
 
-          <p class="activity-state-note" data-state-note>Live data is not connected yet. The solved ring and difficulty bars are placeholders until the M2.1 integration.</p>
-
-          <div class="activity-skeleton" aria-hidden="true"><span></span><span></span><span></span></div>
-
-          <div class="leetcode-body">
-            <div class="leet-ring-wrap" role="img" aria-label="LeetCode solved-problem ring placeholder — live data is not connected yet">
-              <svg class="leet-ring" viewBox="0 0 120 120" aria-hidden="true">
-                <circle class="leet-ring-track" cx="60" cy="60" r="50"></circle>
-                <circle class="leet-ring-value" cx="60" cy="60" r="50" data-ring></circle>
-              </svg>
-              <div class="leet-ring-center">
-                <span data-field="solved-total">—</span>
-                <small>solved</small>
-              </div>
-            </div>
-
-            <div class="leet-bars">
-              {% for label, key in [('Easy', 'easy'), ('Medium', 'medium'), ('Hard', 'hard')] %}
-              <div class="leet-bar-row" data-difficulty="{{ key }}">
-                <div class="leet-bar-head"><span>{{ label }}</span><span data-field="{{ key }}-label">—</span></div>
-                <div class="leet-bar-track"><span class="leet-bar-fill" data-bar="{{ key }}"></span></div>
-              </div>
-              {% endfor %}
-              <dl class="leet-extra">
-                <div><dt>Current streak</dt><dd data-field="leetcode-streak">—</dd></div>
-                <div><dt>Active days</dt><dd data-field="leetcode-active">—</dd></div>
-              </dl>
-            </div>
+        <div class="heatmap-wrap" data-heatmap>
+          <div class="heatmap-grid" data-heatmap-grid role="img" aria-label="GitHub contribution heatmap — not loaded">
           </div>
+          <div class="heatmap-legend" aria-hidden="true">
+            <span>Less</span>
+            <i data-level="0"></i><i data-level="1"></i><i data-level="2"></i><i data-level="3"></i><i data-level="4"></i>
+            <span>More</span>
+          </div>
+        </div>
 
-          <p class="activity-updated"><span data-field="updated">Not connected yet</span> · <span class="activity-pending">Live data pending</span></p>
-          <p class="activity-tooltip" data-heatmap-tooltip role="status" aria-live="polite"></p>
-        </article>
-      </div>
+        <dl class="activity-stats">
+          <div><dt>Contributions in window</dt><dd data-field="total-contributions">—</dd></div>
+          <div><dt>Current streak</dt><dd data-field="current-streak">—</dd></div>
+          <div><dt>Longest streak (last 26 weeks)</dt><dd data-field="longest-streak">—</dd></div>
+          <div><dt>Public repositories</dt><dd data-field="repositories">—</dd></div>
+        </dl>
+
+        <p class="activity-updated"><span data-field="updated">Not connected yet</span> · <span class="activity-pending">Live data pending</span></p>
+        <p class="activity-tooltip" data-heatmap-tooltip role="status" aria-live="polite"></p>
+        <p class="activity-footnote">Contribution totals follow GitHub's contribution calendar, which can include private contributions when GitHub reports them for the configured token. Public repository count is limited to public repositories.</p>
+      </article>
     </div>
   </section>
 

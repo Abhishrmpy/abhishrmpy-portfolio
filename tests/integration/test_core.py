@@ -19,6 +19,8 @@ def make_settings(**overrides: object) -> Settings:
         "knowledge_dir": KNOWLEDGE_DIR,
         "app_env": "test",
         "log_json": True,
+        "github_token": None,
+        "openrouter_api_key": None,
         "_env_file": None,
     }
     defaults.update(overrides)

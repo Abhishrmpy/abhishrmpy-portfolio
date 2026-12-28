@@ -3,7 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Literal
 
-from pydantic import SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -45,6 +45,10 @@ class Settings(BaseSettings):
     openrouter_max_tokens: int = 500
     openrouter_temperature: float = 0.3
 
+    github_username: str = "Abhishrmpy"
+    github_token: SecretStr | None = None
+    github_cache_ttl: int = Field(default=1800, ge=0)
+
     max_question_chars: int = 500
     max_history_messages: int = 12
     max_history_chars: int = 8000
@@ -65,6 +69,11 @@ class Settings(BaseSettings):
     @classmethod
     def _normalize_log_level(cls, value: object) -> str:
         return str(value).strip().upper()
+
+    @field_validator("github_username", mode="before")
+    @classmethod
+    def _normalize_github_username(cls, value: object) -> str:
+        return str(value or "").strip()
 
     @property
     def is_production(self) -> bool:
@@ -89,6 +98,16 @@ class Settings(BaseSettings):
     @property
     def llm_enabled(self) -> bool:
         return bool(self.api_key and self.openrouter_model.strip())
+
+    @property
+    def github_token_value(self) -> str:
+        if self.github_token is None:
+            return ""
+        return self.github_token.get_secret_value().strip()
+
+    @property
+    def github_configured(self) -> bool:
+        return bool(self.github_username and self.github_token_value)
 
     @property
     def model_chain(self) -> list[str]:
