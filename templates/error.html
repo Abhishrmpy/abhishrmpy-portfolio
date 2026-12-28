@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% from "partials/icons.html" import icon %}
+
+{% block title %}{{ status_code }} — {{ title }}{% endblock %}
+{% block description %}{{ message }}{% endblock %}
+{% block body_class %}page-error{% endblock %}
+
+{% block main %}
+<main id="main" class="error-page shell">
+  <p class="error-code">{{ status_code }}</p>
+  <h1>{{ title }}</h1>
+  <p class="error-message">{{ message }}</p>
+  <a class="button button-primary" href="/">{{ icon('arrow-left', 17) }}<span>Back to the portfolio</span></a>
+</main>
+{% endblock %}

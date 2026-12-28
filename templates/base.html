@@ -1,0 +1,98 @@
+{% from "partials/icons.html" import icon, terminal_logo %}
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>{% block title %}{{ content.name }} — {{ content.role }}{% endblock %}</title>
+  <meta name="description" content="{% block description %}{{ content.meta_description }}{% endblock %}">
+  <meta name="author" content="{{ content.name }}">
+  <meta property="og:type" content="profile">
+  <meta property="og:title" content="{{ self.title() }}">
+  <meta property="og:description" content="{{ self.description() }}">
+  <meta property="og:locale" content="en_IN">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="{{ self.title() }}">
+  <meta name="twitter:description" content="{{ self.description() }}">
+  <link rel="icon" href="/static/favicon.svg?v=2" type="image/svg+xml">
+  <link rel="preload" href="/static/fonts/instrument-serif-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/static/fonts/instrument-serif-italic-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/static/fonts/instrument-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <script src="/static/js/theme-init.js"></script>
+  <link rel="stylesheet" href="/static/css/styles.css">
+  <link rel="stylesheet" href="/static/css/m2.css">
+  {% block head %}{% endblock %}
+</head>
+<body id="top" class="{% block body_class %}{% endblock %}">
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  {% block header %}
+  <header class="topbar" data-topbar>
+    <div class="shell topbar-inner">
+      <a class="topbar-brand" href="/" aria-label="{{ content.name }} — home">
+        <span class="topbar-mark" aria-hidden="true">{{ terminal_logo() }}</span>
+        <span class="topbar-name">{{ content.name }}</span>
+      </a>
+
+      <span class="topbar-greeting" data-greeting-dock aria-hidden="true">Hi, I'm {{ content.name.split()[0] }}.</span>
+
+      <nav class="topbar-nav" id="primary-nav" aria-label="Primary">
+        <a href="/#about" data-nav-link="about">About</a>
+        <a href="/#work" data-nav-link="work">Projects</a>
+        <a href="/#skills" data-nav-link="skills">Skills</a>
+        {% if content.resume %}<a href="/#resume" data-nav-link="resume">Résumé</a>{% endif %}
+        <a href="/#contact" data-nav-link="contact">Contact</a>
+      </nav>
+
+      <div class="topbar-actions">
+        <div class="mode-switch" role="group" aria-label="View mode">
+          <a href="/" class="mode-link{% if not current_path.startswith('/chat') %} is-active{% endif %}"{% if not current_path.startswith('/chat') %} aria-current="page"{% endif %}>Portfolio</a>
+          <a href="/chat" class="mode-link{% if current_path.startswith('/chat') %} is-active{% endif %}"{% if current_path.startswith('/chat') %} aria-current="page"{% endif %}>Ask AI</a>
+        </div>
+        <button class="icon-button theme-toggle" type="button" data-theme-toggle aria-label="Switch to dark theme" title="Switch to dark theme">
+          <span class="theme-icon theme-icon-sun">{{ icon('sun', 18) }}</span>
+          <span class="theme-icon theme-icon-moon">{{ icon('moon', 18) }}</span>
+        </button>
+        <button class="nav-toggle" type="button" data-nav-toggle aria-expanded="false" aria-controls="primary-nav" aria-label="Open menu">
+          <span class="nav-toggle-open">{{ icon('menu', 20) }}</span>
+          <span class="nav-toggle-close">{{ icon('close', 20) }}</span>
+        </button>
+      </div>
+    </div>
+  </header>
+  {% endblock %}
+
+  {% block main %}{% endblock %}
+
+  {% block footer %}
+  <footer class="site-footer">
+    <div class="shell">
+      <div class="footer-top">
+        <div>
+          <a class="footer-brand" href="/">{{ content.name }}</a>
+          <p class="footer-note">{{ content.role }} · {{ content.location }}</p>
+        </div>
+        <nav class="footer-nav" aria-label="Footer">
+          <a href="/#about">About</a>
+          <a href="/#work">Projects</a>
+          <a href="/#experience">Experience</a>
+          <a href="/#skills">Skills</a>
+          {% if content.resume %}<a href="/resume/view" target="_blank" rel="noopener">Résumé</a>{% endif %}
+          <a href="/#contact">Contact</a>
+          <a href="/chat">Ask AI</a>
+          <a href="#top" class="back-to-top">{{ icon('arrow-up', 15) }} Top</a>
+        </nav>
+      </div>
+      <div class="footer-bottom">
+        <p>© {{ year }} {{ content.name }}. All rights reserved.</p>
+        <p>Built with Python &amp; FastAPI.</p>
+      </div>
+    </div>
+  </footer>
+  {% endblock %}
+
+  <script src="/static/js/main.js" defer></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

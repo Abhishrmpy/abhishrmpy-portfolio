@@ -1,0 +1,826 @@
+{% extends "base.html" %}
+{% from "partials/icons.html" import icon %}
+{% from "partials/macros.html" import social_link, tech_icon %}
+{% from "partials/doodles.html" import doodle %}
+
+{% block body_class %}page-home{% endblock %}
+
+{% block head %}
+<link rel="preload" href="/static/images/hero-sketch-900.webp" as="image" type="image/webp" imagesrcset="/static/images/hero-sketch-600.webp 600w, /static/images/hero-sketch-900.webp 900w" imagesizes="(max-width: 920px) 84vw, 44vw">
+{% endblock %}
+
+{% block main %}
+{% set name_parts = content.name.split() %}
+{% set first_name = name_parts[0] %}
+{% set education = content.education[0] if content.education else none %}
+{% set resume = content.resume %}
+{% set email = content.email_link %}
+{% set problem_solving = content.problem_solving %}
+{% set github_links = content.socials|selectattr('kind', 'equalto', 'github')|list %}
+{% set leetcode_links = content.socials|selectattr('kind', 'equalto', 'leetcode')|list %}
+{% set github = github_links[0] if github_links else none %}
+{% set leetcode = leetcode_links[0] if leetcode_links else none %}
+
+<main id="main">
+  <section class="nb-hero" id="hero" aria-labelledby="hero-title" data-hero>
+    <div class="shell nb-hero-inner">
+      <div class="nb-hero-copy">
+        <p class="nb-greeting" data-greeting-hero>
+          <span class="nb-greeting-label">Who am I</span>
+          <span class="nb-greeting-text" aria-label="Hi, I'm {{ first_name }}.">
+            <span class="typing-text" data-typing-text aria-hidden="true">Hi, I'm {{ first_name }}.</span>
+            <span class="typing-caret" aria-hidden="true"></span>
+          </span>
+        </p>
+
+        <h1 class="nb-hero-title" id="hero-title">
+          <span class="nb-hero-title-line" data-reveal>I build</span>
+          <span class="nb-hero-title-line nb-hero-title-line--marker" data-reveal data-reveal-delay="1">
+            <span class="nb-marker" data-marker>backend systems</span><span class="nb-title-dot">.</span>
+          </span>
+          <span class="nb-underline" data-underline aria-hidden="true">{{ doodle('underline') }}</span>
+        </h1>
+
+        <p class="nb-hero-lead" data-reveal data-reveal-delay="2">Computer Science undergraduate exploring Python, FastAPI, PostgreSQL and scalable backend systems.</p>
+
+        <p class="nb-availability" data-reveal data-reveal-delay="3">
+          <span class="pulse-dot" aria-hidden="true"></span>
+          <span>{{ content.availability }}</span>
+        </p>
+
+        <div class="nb-hero-actions" data-reveal data-reveal-delay="4">
+          <a class="button button-primary nb-btn-ai" href="/chat">{{ icon('spark', 17) }}<span>Ask my AI</span></a>
+          {% if resume %}
+          <a class="button button-outline" href="/resume/view" target="_blank" rel="noopener">{{ icon('document', 17) }}<span>View résumé</span></a>
+          <a class="nb-hero-download" href="/resume/download" download="{{ resume.filename }}">{{ icon('download', 16) }}<span>Download PDF</span></a>
+          {% endif %}
+        </div>
+
+        {% if content.socials %}
+        <ul class="nb-hero-socials" aria-label="Social profiles" data-reveal data-reveal-delay="5">
+          {% for link in content.socials %}
+          <li>{{ social_link(link, true) }}</li>
+          {% endfor %}
+        </ul>
+        {% endif %}
+      </div>
+
+      <aside class="nb-hero-visual" data-hero-visual aria-label="Pencil sketch portrait of {{ content.name }}">
+        <span class="nb-hero-tag" aria-hidden="true">Field notes · {{ first_name }}</span>
+        <figure class="nb-sketch" data-sketch data-reveal>
+          <img src="/static/images/hero-sketch-900.webp" srcset="/static/images/hero-sketch-600.webp 600w, /static/images/hero-sketch-900.webp 900w" sizes="(max-width: 920px) 84vw, 44vw" width="900" height="900" alt="Pencil sketch portrait of {{ content.name }}" fetchpriority="high" decoding="async">
+          <figcaption class="nb-sketch-caption">Pencil on paper — {{ content.name }}</figcaption>
+        </figure>
+        <span class="nb-sketch-arrow" aria-hidden="true">{{ doodle('arrow-curve') }}</span>
+        <div class="nb-sketch-meta" aria-hidden="true">
+          <span class="nb-stamp-round">{{ doodle('star') }}<span>CS</span></span>
+          <span class="nb-sketch-note">backend<br>systems</span>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <section class="section nb-about" id="about" aria-labelledby="about-title">
+    <div class="shell">
+      <header class="section-head">
+        <p class="section-index">01 — About me</p>
+        <div>
+          <h2 class="section-title" id="about-title">The human <em>behind the code.</em></h2>
+        </div>
+      </header>
+
+      <div class="nb-about-grid">
+        <div class="nb-about-card-col" data-reveal>
+          <div class="id-card-stage" data-card-stage>
+            <div class="id-lanyard" aria-hidden="true"><span class="id-lanyard-clip"></span></div>
+            <article class="id-card" data-id-card>
+              <span class="id-card-hole" aria-hidden="true"></span>
+              <div class="id-card-photo">
+                {% if content.photo %}
+                <img src="{{ content.photo.url }}" alt="Portrait of {{ content.name }}" width="460" height="460" fetchpriority="high" decoding="async">
+                {% else %}
+                <div class="id-card-photo-fallback" aria-hidden="true"><span>{{ first_name[:1] }}S</span></div>
+                {% endif %}
+              </div>
+              <div class="id-card-body">
+                <p class="id-card-kicker">Identity card</p>
+                <h3 class="id-card-name">{{ content.name }}</h3>
+                <dl class="id-card-facts">
+                  <div>
+                    <dt>Role</dt>
+                    <dd>Computer Science Undergraduate</dd>
+                  </div>
+                  {% if education %}
+                  <div>
+                    <dt>Institution</dt>
+                    <dd>{{ education.college }}</dd>
+                  </div>
+                  {% endif %}
+                  <div>
+                    <dt>Focus</dt>
+                    <dd>Backend Engineering</dd>
+                  </div>
+                </dl>
+                <div class="id-card-foot">
+                  <span class="id-card-barcode" aria-hidden="true"></span>
+                  <span>Field notes · No. 01</span>
+                </div>
+              </div>
+            </article>
+          </div>
+          <p class="nb-hand-note nb-hand-note--card" aria-hidden="true">the person behind the terminal {{ doodle('arrow-curve') }}</p>
+        </div>
+
+        <div class="nb-about-copy">
+          <p class="nb-hand-note nb-hand-note--intro" aria-hidden="true">a quick introduction</p>
+          <div class="prose nb-about-summary" data-reveal>{{ content.summary_html|safe }}</div>
+
+          <blockquote class="nb-objective" data-reveal>
+            <p class="mini-label">Career objective</p>
+            <div class="prose">{{ content.objective_html|safe }}</div>
+          </blockquote>
+
+          {% if content.interests %}
+          <div class="nb-interests" data-reveal>
+            <p class="mini-label">Other interests</p>
+            <ul class="nb-interest-list">
+              {% for interest in content.interests %}
+              <li>{{ interest }}</li>
+              {% endfor %}
+            </ul>
+          </div>
+          {% endif %}
+
+          <p class="nb-about-signoff" data-reveal>
+            <span class="signature">{{ first_name }}</span>
+            <span class="nb-about-signoff-note">— {{ content.location }}</span>
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section nb-projects" id="work" aria-labelledby="work-title">
+    <div class="shell">
+      <header class="section-head">
+        <p class="section-index">02 — Selected work</p>
+        <div>
+          <h2 class="section-title" id="work-title">From ideas to <em>systems.</em></h2>
+          <p class="section-deck">Backend and AI systems I have scoped. Each entry keeps its honest status, technical stack, planned capabilities and architecture notes.</p>
+        </div>
+      </header>
+
+      {% if content.projects %}
+      <div class="pt-timeline" data-timeline>
+        <div class="pt-rail" aria-hidden="true"><span class="pt-rail-line"></span><span class="pt-rail-fill"></span></div>
+        <ol class="pt-list">
+          {% for project in content.projects %}
+          <li class="pt-item" data-reveal data-reveal-delay="{{ loop.index0 }}">
+            <div class="pt-marker" aria-hidden="true"><span>{{ "%02d"|format(loop.index) }}</span></div>
+            <article class="pt-card">
+              <div class="pt-card-head">
+                <div>
+                  <p class="pt-kicker">
+                    <span class="status status-{{ project.status.value }}">{{ project.status_label }}</span>
+                    {% if project.tagline %}<span class="pt-tagline">{{ project.tagline }}</span>{% endif %}
+                  </p>
+                  <h3 class="pt-title"><a href="/projects/{{ project.slug }}">{{ project.name }}</a></h3>
+                </div>
+                <a class="pt-mark" href="/projects/{{ project.slug }}" tabindex="-1" aria-hidden="true">{{ icon('arrow-up-right', 20) }}</a>
+              </div>
+
+              <p class="pt-summary">{{ project.summary }}</p>
+
+              {% if project.stack %}
+              <ul class="tag-list pt-stack" aria-label="{{ project.name }} technology stack">
+                {% for tech in project.stack %}
+                <li>{{ tech }}</li>
+                {% endfor %}
+              </ul>
+              {% endif %}
+
+              <details class="pt-details">
+                <summary>
+                  <span class="pt-details-open">Peek inside</span>
+                  <span class="pt-details-close">Close notes</span>
+                  {{ icon('arrow-down', 15) }}
+                </summary>
+                <div class="pt-details-body">
+                  {% if project.features %}
+                  <div class="pt-capabilities-wrap">
+                    <h4>{{ 'Planned capabilities' if project.status.value == 'proposed' else 'Key features' }}</h4>
+                    <ul class="pt-capabilities">
+                      {% for feature in project.features %}
+                      <li>{{ feature }}</li>
+                      {% endfor %}
+                    </ul>
+                  </div>
+                  {% endif %}
+                  <p class="pt-status-note note-{{ project.status.value }}">{{ project.status_note }}</p>
+                </div>
+              </details>
+
+              <div class="pt-actions">
+                <a class="pt-explore" href="/projects/{{ project.slug }}"><span>Explore project</span>{{ icon('arrow-right', 16) }}</a>
+                <span class="pt-note">Case study · architecture · status</span>
+              </div>
+            </article>
+          </li>
+          {% endfor %}
+        </ol>
+      </div>
+      {% else %}
+      <p class="empty-note">Project case studies will appear here as they are added.</p>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="section nb-skills" id="skills" aria-labelledby="skills-title">
+    <div class="shell">
+      <header class="section-head">
+        <p class="section-index">03 — Technical skills</p>
+        <div>
+          <h2 class="section-title" id="skills-title">My engineering <em>toolkit.</em></h2>
+          <p class="section-deck">The stack I am learning and building with. No percentages, no inflated labels — just the tools on my desk.</p>
+        </div>
+      </header>
+
+      {% if content.skills %}
+      {% set ns = namespace(skill_names=[]) %}
+      {% for category in content.skills %}
+      {% for item in category.items %}
+      {% set ns.skill_names = ns.skill_names + [item] %}
+      {% endfor %}
+      {% endfor %}
+      {% set orbit_inner = [
+        {'name': 'FastAPI', 'glyph': 'FA'},
+        {'name': 'PostgreSQL', 'glyph': 'PG'},
+        {'name': 'SQLAlchemy', 'glyph': 'SA'},
+        {'name': 'Pydantic', 'glyph': 'PD'},
+        {'name': 'REST APIs', 'glyph': 'REST'}
+      ] %}
+      {% set orbit_outer = [
+        {'name': 'C++', 'glyph': 'C++'},
+        {'name': 'SQL', 'glyph': 'SQL'},
+        {'name': 'Git', 'glyph': 'GIT'},
+        {'name': 'GitHub', 'glyph': 'GH'},
+        {'name': 'Postman', 'glyph': 'PM'},
+        {'name': 'Swagger', 'glyph': 'SW'},
+        {'name': 'OpenAPI', 'glyph': 'OA'},
+        {'name': 'Linux', 'glyph': 'LX'},
+        {'name': 'VS Code', 'glyph': 'VS'},
+        {'name': 'JSON', 'glyph': 'JSON'}
+      ] %}
+      {% set center_name = 'Python' if 'Python' in ns.skill_names else (ns.skill_names[0] if ns.skill_names else '') %}
+
+      <div class="orbit-wrap">
+        <div class="orbit-stage" data-orbit data-expanded="false">
+          <div class="orbit-toolbar">
+            <p class="orbit-caption mini-label">Stacked by default · expands into orbit</p>
+            <button class="orbit-toggle" type="button" data-orbit-toggle aria-expanded="false" aria-controls="orbit-field">
+              <span class="orbit-toggle-open">Expand orbit</span>
+              <span class="orbit-toggle-close">Collapse orbit</span>
+            </button>
+          </div>
+
+          <div class="orbit-field" id="orbit-field" data-orbit-field>
+            <div class="orbit-ring orbit-ring--inner">
+              <span class="orbit-guide" aria-hidden="true"></span>
+              <ul class="orbit-items" aria-label="Core backend technologies">
+                {% for entry in orbit_inner if entry.name in ns.skill_names %}
+                <li class="orbit-item" data-orbit-ring="inner" data-orbit-radius="inner">
+                  <span class="orbit-node" aria-hidden="true">
+                    {{ tech_icon(entry.name, entry.glyph) }}
+                    <span class="orbit-tip">{{ entry.name }}</span>
+                  </span>
+                </li>
+                {% endfor %}
+              </ul>
+            </div>
+
+            <div class="orbit-ring orbit-ring--outer">
+              <span class="orbit-guide" aria-hidden="true"></span>
+              <ul class="orbit-items" aria-label="Supporting technologies">
+                {% for entry in orbit_outer if entry.name in ns.skill_names %}
+                <li class="orbit-item" data-orbit-ring="outer" data-orbit-radius="outer">
+                  <span class="orbit-node" aria-hidden="true">
+                    {{ tech_icon(entry.name, entry.glyph) }}
+                    <span class="orbit-tip">{{ entry.name }}</span>
+                  </span>
+                </li>
+                {% endfor %}
+              </ul>
+            </div>
+
+            {% if center_name %}
+            <div class="orbit-center">
+              <span class="orbit-center-icon">{{ tech_icon(center_name, 'PY') }}</span>
+              <span class="orbit-center-label">{{ center_name }}</span>
+            </div>
+            {% endif %}
+          </div>
+
+          <p class="orbit-hint">Hover, focus or tap to expand the orbit. The full readable list sits below.</p>
+        </div>
+
+        <div class="skills-index" aria-label="Complete technical skills">
+          {% for category in content.skills %}
+          <div class="skill-block">
+            <h3>{{ category.name }}</h3>
+            <ul class="skill-list">
+              {% for item in category.items %}
+              <li>{{ item }}</li>
+              {% endfor %}
+            </ul>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="section nb-education" id="education" aria-labelledby="education-title">
+    <div class="shell">
+      <header class="section-head">
+        <p class="section-index">04 — Education</p>
+        <div>
+          <h2 class="section-title" id="education-title">Always a <em>student.</em></h2>
+          <p class="section-deck">The academic foundation behind my engineering journey.</p>
+        </div>
+      </header>
+
+      {% for entry in content.education %}
+      <article class="record-sheet{% if loop.index > 1 %} record-sheet--minor{% endif %}" data-reveal data-reveal-delay="{{ loop.index0 }}">
+        <div class="record-sheet-head">
+          <div>
+            <p class="record-label">Academic record · {{ "%02d"|format(loop.index) }}</p>
+            <h3 class="record-degree">{{ entry.degree }}{% if entry.specialization %} <em>in {{ entry.specialization }}</em>{% endif %}</h3>
+            {% if entry.board and entry.college == entry.board %}
+            <p class="record-school record-school--board">{{ entry.board }}</p>
+            {% else %}
+            <p class="record-school">{{ entry.college }}</p>
+            {% if entry.university %}<p class="record-university">{{ entry.university }}</p>{% endif %}
+            {% endif %}
+          </div>
+          {% if loop.first %}
+          <div class="record-seal" data-stamp aria-hidden="true">
+            {{ doodle('seal') }}
+            <span class="record-seal-text">Study log</span>
+          </div>
+          {% endif %}
+        </div>
+
+        <dl class="record-meta">
+          {% if entry.location %}
+          <div><dt>Location</dt><dd>{{ entry.location }}</dd></div>
+          {% endif %}
+          {% if entry.status %}
+          <div><dt>Status</dt><dd>{{ entry.status }}{% if entry.expected_graduation %} · expected {{ entry.expected_graduation }}{% endif %}</dd></div>
+          {% elif entry.expected_graduation %}
+          <div><dt>Expected graduation</dt><dd>{{ entry.expected_graduation }}</dd></div>
+          {% endif %}
+          {% if entry.specialization %}
+          <div><dt>Specialization</dt><dd>{{ entry.specialization }}</dd></div>
+          {% endif %}
+          {% if entry.board and entry.college != entry.board %}
+          <div><dt>Board</dt><dd>{{ entry.board }}</dd></div>
+          {% endif %}
+        </dl>
+
+        {% if entry.coursework %}
+        <div class="record-coursework">
+          <p class="record-label">Relevant coursework</p>
+          <ul class="record-courses">
+            {% for course in entry.coursework %}
+            <li>{{ course }}</li>
+            {% endfor %}
+          </ul>
+        </div>
+        {% endif %}
+
+        {% for extra in entry.extra_sections %}
+        <div class="prose record-extra">{{ extra.html|safe }}</div>
+        {% endfor %}
+
+        {% if loop.first %}
+        <p class="nb-hand-note nb-hand-note--edu" aria-hidden="true">still learning, always {{ doodle('flourish') }}</p>
+        {% endif %}
+      </article>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="section nb-scrapbook" id="experience" aria-labelledby="experience-title">
+    <div class="shell">
+      <header class="section-head">
+        <p class="section-index">05 — Leadership &amp; achievements</p>
+        <div>
+          <h2 class="section-title" id="experience-title">More than <em>just code.</em></h2>
+          <p class="section-deck">A collection of experiences that shaped who I am today.</p>
+        </div>
+      </header>
+
+      {% if content.experience %}
+      <div class="scrap-grid">
+        {% for entry in content.experience %}
+        {% set h = entry.heading|lower %}
+        {% set role_text = (entry.role or '')|lower %}
+        {% set bullets_text = entry.bullets|join(' ')|lower %}
+        {% if 'marketing' in h or 'marketing' in role_text %}
+          {% set art = 'megaphone' %}
+          {% set kicker = 'Leadership' %}
+        {% elif 'hackathon' in h %}
+          {% set art = 'code-editor' %}
+          {% set kicker = 'Hackathon' %}
+        {% elif 'second' in h or 'second' in role_text %}
+          {% set art = 'cane' %}
+          {% set kicker = 'Achievement' %}
+        {% elif 'first' in h or 'first' in role_text %}
+          {% set art = 'trophy' %}
+          {% set kicker = 'Achievement' %}
+        {% else %}
+          {% set art = 'star' %}
+          {% set kicker = 'Experience' %}
+        {% endif %}
+        <article class="scrap-card scrap-card--{{ art }}" data-reveal data-reveal-delay="{{ loop.index0 }}">
+          <span class="scrap-tape" aria-hidden="true"></span>
+          <div class="scrap-art" aria-hidden="true">{{ doodle(art) }}</div>
+          <p class="scrap-kicker">{{ 'Team project' if 'team' in bullets_text else kicker }}</p>
+          <h3 class="scrap-title">{{ entry.name }}{% if entry.role %} <span class="scrap-role">{{ entry.role }}</span>{% endif %}</h3>
+          {% if entry.meta %}
+          <ul class="scrap-meta">
+            {% for meta in entry.meta %}
+            <li><span>{{ meta.label }}</span> {{ meta.value }}</li>
+            {% endfor %}
+          </ul>
+          {% endif %}
+          {% if entry.bullets %}
+          <p class="scrap-lead">{{ entry.bullets[0] }}</p>
+          {% if entry.bullets|length > 1 %}
+          <details class="scrap-details">
+            <summary>Read the note {{ icon('arrow-down', 14) }}</summary>
+            <ul class="scrap-bullets">
+              {% for bullet in entry.bullets[1:] %}
+              <li>{{ bullet }}</li>
+              {% endfor %}
+            </ul>
+          </details>
+          {% endif %}
+          {% endif %}
+        </article>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="section nb-activity" id="activity" aria-labelledby="activity-title">
+    <div class="shell">
+      <header class="section-head">
+        <p class="section-index">06 — Developer activity</p>
+        <div>
+          <h2 class="section-title" id="activity-title">Building a little <em>every day.</em></h2>
+          <p class="section-deck">Consistency over perfection — a technical notebook log of what I am practising and shipping.</p>
+        </div>
+      </header>
+
+      <div class="activity-grid">
+        <article class="activity-card activity-card--github" data-activity-card="github" data-state="unavailable" aria-labelledby="activity-github-title">
+          <header class="activity-head">
+            <span class="activity-logo activity-logo--github" aria-hidden="true">{{ icon('github', 22) }}</span>
+            <div>
+              <h3 id="activity-github-title">GitHub</h3>
+              {% if github %}<p class="activity-handle">{{ github.display }}</p>{% endif %}
+            </div>
+            {% if github %}
+            <a class="activity-profile-link" href="{{ github.href }}" target="_blank" rel="noopener noreferrer" title="{{ github.platform }}">View profile {{ icon('arrow-up-right', 14) }}</a>
+            {% endif %}
+          </header>
+
+          <p class="activity-state-note" data-state-note>Live data is not connected yet. Every number and heatmap cell below is a placeholder until the M2.1 integration.</p>
+
+          <div class="activity-skeleton" aria-hidden="true"><span></span><span></span><span></span></div>
+
+          <div class="heatmap-wrap" data-heatmap>
+            <div class="heatmap-grid" data-heatmap-grid role="img" aria-label="GitHub contribution heatmap placeholder — live data is not connected yet">
+              {% for week in range(26) %}
+              {% for day in range(7) %}
+              <span class="heat-cell" data-level="0"></span>
+              {% endfor %}
+              {% endfor %}
+            </div>
+            <div class="heatmap-legend" aria-hidden="true">
+              <span>Less</span>
+              <i data-level="0"></i><i data-level="1"></i><i data-level="2"></i><i data-level="3"></i><i data-level="4"></i>
+              <span>More</span>
+            </div>
+          </div>
+
+          <dl class="activity-stats">
+            <div><dt>Total contributions</dt><dd data-field="total-contributions">—</dd></div>
+            <div><dt>Current streak</dt><dd data-field="current-streak">—</dd></div>
+            <div><dt>Longest streak</dt><dd data-field="longest-streak">—</dd></div>
+            <div><dt>Repositories</dt><dd data-field="repositories">—</dd></div>
+          </dl>
+
+          <p class="activity-updated"><span data-field="updated">Not connected yet</span> · <span class="activity-pending">Live data pending</span></p>
+          <p class="activity-tooltip" data-heatmap-tooltip role="status" aria-live="polite"></p>
+        </article>
+
+        <article class="activity-card activity-card--leetcode" data-activity-card="leetcode" data-state="unavailable" aria-labelledby="activity-leetcode-title">
+          <header class="activity-head">
+            <span class="activity-logo activity-logo--leetcode" aria-hidden="true">{{ icon('leetcode', 22) }}</span>
+            <div>
+              <h3 id="activity-leetcode-title">LeetCode</h3>
+              {% if leetcode %}<p class="activity-handle">{{ leetcode.display }}</p>{% endif %}
+            </div>
+            {% if leetcode %}
+            <a class="activity-profile-link" href="{{ leetcode.href }}" target="_blank" rel="noopener noreferrer" title="{{ leetcode.platform }}">View profile {{ icon('arrow-up-right', 14) }}</a>
+            {% endif %}
+          </header>
+
+          <p class="activity-state-note" data-state-note>Live data is not connected yet. The solved ring and difficulty bars are placeholders until the M2.1 integration.</p>
+
+          <div class="activity-skeleton" aria-hidden="true"><span></span><span></span><span></span></div>
+
+          <div class="leetcode-body">
+            <div class="leet-ring-wrap" role="img" aria-label="LeetCode solved-problem ring placeholder — live data is not connected yet">
+              <svg class="leet-ring" viewBox="0 0 120 120" aria-hidden="true">
+                <circle class="leet-ring-track" cx="60" cy="60" r="50"></circle>
+                <circle class="leet-ring-value" cx="60" cy="60" r="50" data-ring></circle>
+              </svg>
+              <div class="leet-ring-center">
+                <span data-field="solved-total">—</span>
+                <small>solved</small>
+              </div>
+            </div>
+
+            <div class="leet-bars">
+              {% for label, key in [('Easy', 'easy'), ('Medium', 'medium'), ('Hard', 'hard')] %}
+              <div class="leet-bar-row" data-difficulty="{{ key }}">
+                <div class="leet-bar-head"><span>{{ label }}</span><span data-field="{{ key }}-label">—</span></div>
+                <div class="leet-bar-track"><span class="leet-bar-fill" data-bar="{{ key }}"></span></div>
+              </div>
+              {% endfor %}
+              <dl class="leet-extra">
+                <div><dt>Current streak</dt><dd data-field="leetcode-streak">—</dd></div>
+                <div><dt>Active days</dt><dd data-field="leetcode-active">—</dd></div>
+              </dl>
+            </div>
+          </div>
+
+          <p class="activity-updated"><span data-field="updated">Not connected yet</span> · <span class="activity-pending">Live data pending</span></p>
+          <p class="activity-tooltip" data-heatmap-tooltip role="status" aria-live="polite"></p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  {% if content.has_problem_solving %}
+  <section class="section nb-problem" id="problem-solving" aria-labelledby="ps-title">
+    <div class="shell">
+      <header class="section-head">
+        <p class="section-index">07 — Problem solving</p>
+        <div>
+          <h2 class="section-title" id="ps-title">Thinking in <em>algorithms.</em></h2>
+        </div>
+      </header>
+
+      <div class="nb-problem-grid">
+        {% if problem_solving.preferred_language %}
+        <div class="nb-problem-card">
+          <p class="mini-label">Preferred language</p>
+          <p class="ps-language">{{ problem_solving.preferred_language }}</p>
+        </div>
+        {% endif %}
+
+        {% if leetcode %}
+        <div class="nb-problem-card">
+          <p class="mini-label">Practice</p>
+          <a class="ps-link" href="{{ leetcode.href }}" target="_blank" rel="noopener noreferrer" title="{{ leetcode.platform }}">
+            {{ icon('leetcode', 20) }}<span>{{ leetcode.platform }}</span>{{ icon('arrow-up-right', 14) }}
+          </a>
+          <p class="ps-handle">{{ leetcode.display }}</p>
+        </div>
+        {% endif %}
+
+        {% if problem_solving.leetcode_stats %}
+        <div class="nb-problem-card">
+          <p class="mini-label">Reported stats</p>
+          <dl class="ps-stats">
+            {% for stat in problem_solving.leetcode_stats %}
+            <div><dt>{{ stat.label }}</dt><dd>{{ stat.value }}</dd></div>
+            {% endfor %}
+          </dl>
+        </div>
+        {% endif %}
+
+        {% if problem_solving.coding_profiles or problem_solving.dsa_repositories %}
+        <div class="nb-problem-card">
+          <p class="mini-label">Coding profiles &amp; repositories</p>
+          <ul class="ps-link-list">
+            {% for profile in problem_solving.coding_profiles %}
+            <li><a href="{{ profile.url }}" target="_blank" rel="noopener noreferrer">{{ profile.name }} {{ icon('arrow-up-right', 14) }}</a></li>
+            {% endfor %}
+            {% for repo in problem_solving.dsa_repositories %}
+            <li><a href="{{ repo.url }}" target="_blank" rel="noopener noreferrer">{{ repo.name }} {{ icon('arrow-up-right', 14) }}</a></li>
+            {% endfor %}
+          </ul>
+        </div>
+        {% endif %}
+
+        {% if problem_solving.achievements %}
+        <div class="nb-problem-card">
+          <p class="mini-label">Verified achievements</p>
+          <ul class="ps-achievements">
+            {% for achievement in problem_solving.achievements %}
+            <li>{{ achievement }}</li>
+            {% endfor %}
+          </ul>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+  {% endif %}
+
+  {% if resume %}
+  <section class="section resume-section nb-resume" id="resume" aria-labelledby="resume-title">
+    <div class="shell">
+      <div class="resume-band" data-reveal>
+        <div class="resume-copy">
+          <p class="resume-index">08 — Résumé</p>
+          <h2 class="resume-title" id="resume-title">The short version, <em>on paper</em>.</h2>
+          <p class="resume-text">Preview the PDF in your browser, or download a copy to keep with your notes.</p>
+        </div>
+        <div class="resume-actions">
+          <a class="button button-light" href="/resume/view" target="_blank" rel="noopener">{{ icon('document', 18) }}<span>View Résumé</span></a>
+          <a class="button button-ghost" href="/resume/download" download="{{ resume.filename }}">{{ icon('download', 18) }}<span>Download Résumé</span></a>
+        </div>
+      </div>
+    </div>
+  </section>
+  {% endif %}
+
+  <section class="section letter-section" id="contact" aria-labelledby="contact-title">
+    <div class="shell">
+      <header class="section-head">
+        <p class="section-index">09 — Contact</p>
+        <div>
+          <h2 class="section-title" id="contact-title">Let's build <em>something.</em></h2>
+          <p class="section-deck">Open to backend engineering internships, collaborations and interesting conversations.</p>
+        </div>
+      </header>
+
+      <div class="letter-grid">
+        <div class="letter-paper" data-reveal>
+          <div class="letter-top">
+            <div class="letter-postmark" aria-hidden="true">{{ doodle('stamp') }}</div>
+            <p class="letter-from">
+              <span class="mini-label">From the desk of</span>
+              <span class="signature">{{ first_name }}</span>
+            </p>
+          </div>
+
+          <h3 class="letter-heading">Send a letter</h3>
+          <p class="letter-note">This form opens your email app with the letter ready to send. Messages are not transmitted through this site.</p>
+
+          <form class="letter-form" data-contact-form method="post" novalidate>
+            <div class="letter-field">
+              <label for="contact-name"><span class="letter-label-no">01</span> Your name</label>
+              <input id="contact-name" name="name" type="text" autocomplete="name" required maxlength="120" aria-describedby="contact-name-error">
+              <p class="letter-error" id="contact-name-error" data-error-for="name" role="alert" hidden></p>
+            </div>
+            <div class="letter-field">
+              <label for="contact-email"><span class="letter-label-no">02</span> Your email</label>
+              <input id="contact-email" name="email" type="email" autocomplete="email" required maxlength="180" aria-describedby="contact-email-error">
+              <p class="letter-error" id="contact-email-error" data-error-for="email" role="alert" hidden></p>
+            </div>
+            <div class="letter-field">
+              <label for="contact-message"><span class="letter-label-no">03</span> Your message</label>
+              <textarea id="contact-message" name="message" rows="6" required maxlength="4000" placeholder="Dear {{ first_name }}..." aria-describedby="contact-message-error"></textarea>
+              <p class="letter-error" id="contact-message-error" data-error-for="message" role="alert" hidden></p>
+            </div>
+            <div class="letter-actions">
+              <button class="button button-primary letter-submit" type="submit">{{ icon('send', 17) }}<span>Send letter</span></button>
+              {% if email %}
+              <a class="letter-direct" href="{{ email.href }}">{{ icon('email', 15) }}<span>or email directly: {{ email.display }}</span></a>
+              {% endif %}
+            </div>
+            <p class="letter-status" data-contact-status role="status" aria-live="polite"></p>
+          </form>
+
+          <div class="letter-envelope" data-envelope aria-hidden="true">
+            {{ doodle('envelope') }}
+            <span class="letter-envelope-label">Handed off to your email app</span>
+          </div>
+        </div>
+
+        <aside class="letter-aside" data-reveal>
+          <p class="mini-label">Direct line</p>
+          {% if email %}
+          <a class="contact-email" href="{{ email.href }}">{{ email.display }}</a>
+          {% endif %}
+          <p class="letter-availability">{{ content.availability }}. The fastest way to reach me is by email.</p>
+          <p class="nb-hand-note nb-hand-note--letter" aria-hidden="true">P.S. — email is the quickest way to reach me {{ doodle('arrow-curve') }}</p>
+          {% if content.socials %}
+          <ul class="letter-socials">
+            {% for link in content.socials %}
+            <li>{{ social_link(link) }}</li>
+            {% endfor %}
+          </ul>
+          {% endif %}
+        </aside>
+      </div>
+    </div>
+  </section>
+</main>
+{% endblock %}
+
+{% block footer %}
+<footer class="motion-footer" data-motion-footer aria-labelledby="footer-availability">
+  <div class="motion-footer-inner">
+    <div class="motion-footer-aurora" aria-hidden="true"><span></span><span></span><span></span></div>
+
+    {% if content.projects %}
+    <div class="marquee" data-marquee aria-label="Selected projects">
+      <div class="marquee-track">
+        <div class="marquee-group">
+          {% for project in content.projects %}
+          <a class="marquee-item" href="/projects/{{ project.slug }}">{{ project.name }}</a>
+          <span class="marquee-sep" aria-hidden="true">{{ icon('star', 18) }}</span>
+          {% endfor %}
+        </div>
+        <div class="marquee-group" aria-hidden="true">
+          {% for project in content.projects %}
+          <a class="marquee-item" href="/projects/{{ project.slug }}" tabindex="-1">{{ project.name }}</a>
+          <span class="marquee-sep">{{ icon('star', 18) }}</span>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="motion-footer-main shell">
+      <p class="motion-footer-availability"><span class="pulse-dot" aria-hidden="true"></span>AVAILABLE FOR OPPORTUNITIES</p>
+      <h2 class="motion-footer-headline" id="footer-availability">
+        <span class="mf-word" data-reveal>Open</span>
+        <span class="mf-word" data-reveal data-reveal-delay="1">to</span>
+        <span class="mf-word mf-word--em" data-reveal data-reveal-delay="2">work.</span>
+      </h2>
+      <p class="motion-footer-copy">Seeking backend engineering internships.</p>
+
+      <div class="motion-footer-actions">
+        {% if content.resume %}
+        <a class="mf-button mf-button--primary" href="/resume/download" download="{{ content.resume.filename }}" data-magnetic>
+          <span class="mf-button-inner">{{ icon('download', 18) }}<span>Download résumé</span></span>
+        </a>
+        {% endif %}
+        <a class="mf-button mf-button--ghost" href="/#contact" data-magnetic>
+          <span class="mf-button-inner">{{ icon('send', 17) }}<span>Let's connect</span></span>
+        </a>
+      </div>
+
+      {% if content.socials %}
+      <ul class="motion-footer-socials" aria-label="Social profiles">
+        {% for link in content.socials %}
+        <li>{{ social_link(link, true) }}</li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+
+      <p class="motion-footer-wordmark" aria-hidden="true" data-wordmark>ABHI.</p>
+    </div>
+
+    <div class="motion-footer-bottom shell">
+      <p>© {{ year }} {{ content.name }}.</p>
+      <p class="motion-footer-credit">Built with Python &amp; FastAPI</p>
+      <nav class="motion-footer-links" aria-label="Footer">
+        <a href="/#about">About</a>
+        <a href="/#work">Projects</a>
+        <a href="/#experience">Experience</a>
+        <a href="/#skills">Skills</a>
+        {% if content.resume %}<a href="/resume/view" target="_blank" rel="noopener">Résumé</a>{% endif %}
+        <a href="/#contact">Contact</a>
+      </nav>
+      <div class="motion-footer-controls">
+        <button class="motion-toggle" type="button" data-motion-toggle aria-pressed="false" data-label-pause="Pause motion" data-label-play="Resume motion">
+          <span class="motion-toggle-icon motion-toggle-icon--pause">{{ icon('pause', 14) }}</span>
+          <span class="motion-toggle-icon motion-toggle-icon--play">{{ icon('play', 14) }}</span>
+          <span data-motion-label>Pause motion</span>
+        </button>
+        <a class="motion-top" href="#top">{{ icon('arrow-up', 15) }} Back to top</a>
+      </div>
+    </div>
+  </div>
+</footer>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/hero.js" defer></script>
+<script src="/static/js/orbit.js" defer></script>
+<script src="/static/js/timeline.js" defer></script>
+<script src="/static/js/activity.js" defer></script>
+<script src="/static/js/footer.js" defer></script>
+{% endblock %}

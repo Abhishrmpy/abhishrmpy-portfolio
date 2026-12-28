@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% from "partials/icons.html" import icon, terminal_logo %}
+
+{% block title %}Ask AI — {{ content.name }}{% endblock %}
+{% block description %}Conversational AI preview for {{ content.name }}.{% endblock %}
+{% block body_class %}page-chat{% endblock %}
+
+{% block header %}
+<header class="ai-header">
+  <div class="ai-header-inner">
+    <h1 class="ai-brand" aria-label="{{ content.name }} — AI digital twin">
+      <span class="ai-brand-logo" aria-hidden="true">{{ terminal_logo() }}</span>
+      <span class="ai-brand-mark">ABHI</span><span class="ai-brand-slash" aria-hidden="true">/</span><span class="ai-brand-ai">AI</span>
+    </h1>
+
+    <div class="ai-header-actions">
+      <nav class="ai-modes" aria-label="View mode">
+        <a href="/" class="ai-mode">Portfolio</a>
+        <a href="/chat" class="ai-mode is-active" aria-current="page">Ask AI</a>
+      </nav>
+      <button class="ai-motion-toggle" type="button" data-motion-toggle aria-pressed="false" data-label-pause="Pause motion" data-label-play="Resume motion">
+        <span class="motion-toggle-icon motion-toggle-icon--pause">{{ icon('pause', 13) }}</span>
+        <span class="motion-toggle-icon motion-toggle-icon--play">{{ icon('play', 13) }}</span>
+        <span data-motion-label>Pause motion</span>
+      </button>
+    </div>
+  </div>
+</header>
+{% endblock %}
+
+{% block main %}
+<main id="main" class="ai-stage" data-ai-root data-ai-state="idle">
+  <div class="ai-scene">
+    <div class="ai-visual" data-ai-visual>
+      <canvas id="particle-canvas" class="particle-canvas" width="900" height="900" aria-hidden="true"></canvas>
+      <div class="particle-fallback" data-particle-fallback hidden aria-hidden="true">
+        <span class="particle-fallback-ring"></span>
+        <span class="particle-fallback-core"></span>
+      </div>
+      <p class="visually-hidden" data-ai-state-label role="status" aria-live="polite">AI preview state: idle</p>
+    </div>
+
+    <div class="ai-conversation" data-conversation hidden role="region" aria-label="Conversation">
+      <ol class="ai-messages" data-messages role="log" aria-live="polite" aria-relevant="additions text" aria-label="Chat messages"></ol>
+    </div>
+  </div>
+
+  <div class="ai-dock">
+    <div class="ai-suggestions" data-suggestions role="group" aria-label="Suggested questions">
+      <button class="ai-suggestion" type="button" data-suggestion="What are your skills?">What are your skills?</button>
+      <button class="ai-suggestion" type="button" data-suggestion="Explore your projects">Explore your projects</button>
+      <button class="ai-suggestion" type="button" data-suggestion="Why should we hire you?">Why should we hire you?</button>
+      <button class="ai-suggestion" type="button" data-suggestion="Tell me about yourself">Tell me about yourself</button>
+    </div>
+
+    <form class="ai-composer" data-composer novalidate>
+      <div class="ai-composer-row">
+        <label class="visually-hidden" for="ai-input">Ask a question about {{ content.name }}</label>
+        <textarea id="ai-input" class="ai-input" name="message" rows="1" maxlength="500" placeholder="Ask anything about Abhishek..." autocomplete="off" data-ai-input></textarea>
+        <button class="ai-mic" type="button" data-mic aria-label="Voice input — planned for M4" title="Voice input is planned for M4">{{ icon('mic', 18) }}</button>
+        <button class="ai-send" type="submit" aria-label="Send message" title="Send">{{ icon('send', 18) }}</button>
+      </div>
+      <div class="glyph-mound" aria-hidden="true"><canvas class="glyph-canvas" data-glyph-canvas></canvas></div>
+    </form>
+
+    <p class="ai-pending" role="status" aria-live="polite">Preview interface — live AI replies arrive in M3 and voice input in M4. Suggested questions fill the composer for now.</p>
+  </div>
+</main>
+{% endblock %}
+
+{% block footer %}{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/chat.js" defer></script>
+{% endblock %}
