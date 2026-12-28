@@ -4,6 +4,17 @@ version = "1.0.0"
 description = "Abhishek Sharma's dual-mode AI portfolio: server-rendered traditional portfolio and a streaming conversational assistant."
 requires-python = ">=3.12"
 readme = "README.md"
+dependencies = [
+    "fastapi>=0.115,<1",
+    "uvicorn[standard]>=0.30,<1",
+    "httpx>=0.27,<1",
+    "pydantic>=2.9,<3",
+    "pydantic-settings>=2.5,<3",
+    "python-dotenv>=1.0,<2",
+    "jinja2>=3.1,<4",
+    "markdown-it-py>=3.0,<5",
+    "sse-starlette>=2.1,<4",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
