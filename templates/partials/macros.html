@@ -30,8 +30,12 @@
   'windows cmd': 'windows'
 } -%}
 {%- if key in logo_map -%}
-<span class="tech-icon tech-icon--{{ logo_map[key] }}" aria-hidden="true"></span>
+{%- if logo_map[key] == 'python' -%}
+<span class="skill-logo skill-logo--python" role="img" aria-label="{{ name }}"><img src="/static/icons/python.svg" alt="" aria-hidden="true"></span>
 {%- else -%}
-<span class="tech-icon tech-glyph" aria-hidden="true">{{ glyph or name[:4]|upper }}</span>
+<span class="skill-logo-pair" role="img" aria-label="{{ name }}"><img class="skill-logo-light" src="/static/icons/light/{{ logo_map[key] }}.svg" alt="" aria-hidden="true"><img class="skill-logo-dark" src="/static/icons/dark/{{ logo_map[key] }}.svg" alt="" aria-hidden="true"></span>
+{%- endif -%}
+{%- else -%}
+<span class="skill-logo skill-logo--glyph tech-glyph" aria-hidden="true">{{ glyph or name[:4]|upper }}</span>
 {%- endif -%}
 {%- endmacro %}

@@ -1,74 +1,54 @@
 (function () {
   "use strict";
 
-  var stage = document.querySelector("[data-orbit]");
-  if (!stage) {
-    return;
-  }
-
-  var toggle = stage.querySelector("[data-orbit-toggle]");
-  var pinned = false;
-
-  Array.prototype.forEach.call(stage.querySelectorAll(".orbit-ring"), function (ring) {
-    Array.prototype.forEach.call(ring.querySelectorAll(".orbit-item"), function (item, index) {
-      item.style.setProperty("--i", String(index));
-    });
-  });
-
-  function setExpanded(open) {
-    var next = Boolean(open);
-    stage.dataset.expanded = next ? "true" : "false";
-    if (toggle) {
-      toggle.setAttribute("aria-expanded", next ? "true" : "false");
+  function initializeSkillsOrbit() {
+    var orbit = document.querySelector("#skills-orbit") || document.querySelector("[data-orbit]");
+    if (!orbit) {
+      return;
     }
-  }
 
-  setExpanded(false);
+    Array.prototype.forEach.call(orbit.querySelectorAll(".orbit-ring"), function (ring) {
+      Array.prototype.forEach.call(ring.querySelectorAll(".orbit-item"), function (item, index) {
+        item.style.setProperty("--i", String(index));
+      });
+    });
 
-  if (toggle) {
+    var toggle = orbit.querySelector("[data-orbit-toggle]");
+    if (!toggle) {
+      return;
+    }
+    if (toggle.dataset.orbitInitialized === "true") {
+      return;
+    }
+    toggle.dataset.orbitInitialized = "true";
+
+    var expanded = false;
+
+    function setExpanded(open) {
+      expanded = Boolean(open);
+      orbit.dataset.expanded = expanded ? "true" : "false";
+      orbit.classList.toggle("is-expanded", expanded);
+      toggle.setAttribute("aria-expanded", expanded ? "true" : "false");
+      toggle.setAttribute("aria-label", expanded ? "Collapse technology skills" : "Expand technology skills");
+    }
+
+    setExpanded(false);
+
     toggle.addEventListener("click", function () {
-      pinned = !pinned;
-      setExpanded(pinned);
+      setExpanded(!expanded);
+    });
+
+    orbit.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && expanded) {
+        setExpanded(false);
+        toggle.focus();
+      }
     });
   }
 
-  stage.addEventListener("pointerenter", function (event) {
-    if (event.pointerType === "touch") {
-      return;
-    }
-    if (!pinned) {
-      setExpanded(true);
-    }
-  });
-
-  stage.addEventListener("pointerleave", function (event) {
-    if (event.pointerType === "touch") {
-      return;
-    }
-    if (!pinned) {
-      setExpanded(false);
-    }
-  });
-
-  stage.addEventListener("focusin", function () {
-    if (!pinned) {
-      setExpanded(true);
-    }
-  });
-
-  stage.addEventListener("focusout", function (event) {
-    if (pinned) {
-      return;
-    }
-    if (!event.relatedTarget || !stage.contains(event.relatedTarget)) {
-      setExpanded(false);
-    }
-  });
-
-  stage.addEventListener("keydown", function (event) {
-    if (event.key === "Escape" && stage.dataset.expanded === "true") {
-      pinned = false;
-      setExpanded(false);
-    }
-  });
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initializeSkillsOrbit, { once: true });
+  } else {
+    initializeSkillsOrbit();
+  }
 })();

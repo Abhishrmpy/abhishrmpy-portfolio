@@ -47,6 +47,7 @@
   --status-done: #48573b;
   --status-done-bg: #d9e4d2;
   --focus: #3d553f;
+  --logo-mono: #171717;
   --band-bg: #202a21;
   --band-fg: #faf6eb;
   --band-muted: #b7c2b1;
@@ -90,6 +91,7 @@
   --status-done: #b7d0b1;
   --status-done-bg: #1c2d20;
   --focus: #b7d0b1;
+  --logo-mono: #ffffff;
   --band-bg: #161b16;
   --band-fg: #e8ede3;
   --band-muted: #a7b2a0;
