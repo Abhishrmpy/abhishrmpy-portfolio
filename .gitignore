@@ -1,0 +1,21 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+coverage.xml
+.env
+.env.*
+!.env.example
+.vercel/
+*.log
+
+# Local development notes and source sketches
+DEVELOPMENT_STATUS.md
+mysketch/
+
+# Knowledge files are tracked; ignore only common noise inside it.
+knowledge/**/__pycache__/
+knowledge/**/*.tmp

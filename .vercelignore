@@ -1,0 +1,32 @@
+# Virtual environments and local Vercel metadata
+.venv/
+venv/
+.vercel/
+
+# Git and local tooling caches
+.git/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+coverage.xml
+
+# Local secrets and environment files
+.env
+.env.*
+!.env.example
+
+# Tests and development-only assets
+tests/
+playwright-report/
+test-results/
+mysketch/
+requirements-dev.txt
+DEVELOPMENT_STATUS.md
+
+# Logs and OS metadata
+*.log
+.DS_Store
+Thumbs.db

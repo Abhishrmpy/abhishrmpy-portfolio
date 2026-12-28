@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% from "partials/icons.html" import icon %}
+
+{% block title %}{{ project.name }} — {{ content.name }}{% endblock %}
+{% block description %}{{ project.summary }}{% endblock %}
+{% block body_class %}page-project{% endblock %}
+
+{% block head %}
+{% if project.has_diagram %}
+<script src="/static/js/vendor/mermaid.min.js" defer></script>
+<script src="/static/js/mermaid-init.js" defer></script>
+{% endif %}
+{% endblock %}
+
+{% block main %}
+{% set links = [] %}
+{% if project.repository_url %}{% set links = links + [("Repository", project.repository_url, "github")] %}{% endif %}
+{% if project.live_url %}{% set links = links + [("Live demo", project.live_url, "arrow-up-right")] %}{% endif %}
+{% if project.api_docs_url %}{% set links = links + [("API docs", project.api_docs_url, "document")] %}{% endif %}
+
+<main id="main" class="project-page">
+  <div class="shell">
+    <a class="back-link" href="/#work">{{ icon('arrow-left', 16) }} All projects</a>
+
+    <header class="project-header">
+      <p class="project-eyebrow">
+        <span class="status status-{{ project.status.value }}">{{ project.status_label }}</span>
+        {% if project.tagline %}<span class="project-deck-inline">{{ project.tagline }}</span>{% endif %}
+      </p>
+      <h1>{{ project.name }}</h1>
+      {% if project.tagline %}<p class="project-deck">{{ project.tagline }}</p>{% endif %}
+      <p class="project-status-note note-{{ project.status.value }}">{{ project.status_note }}</p>
+    </header>
+
+    <div class="project-layout">
+      <div class="project-body">
+        {% if project.overview %}
+        <section class="project-section" aria-labelledby="overview-title">
+          <h2 class="project-section-title" id="overview-title">Overview</h2>
+          <div class="prose">{{ project.overview.html|safe }}</div>
+        </section>
+        {% endif %}
+
+        {% if project.features %}
+        <section class="project-section" aria-labelledby="features-title">
+          <h2 class="project-section-title" id="features-title">Key features</h2>
+          <ol class="feature-list">
+            {% for feature in project.features %}
+            <li>{{ feature }}</li>
+            {% endfor %}
+          </ol>
+        </section>
+        {% endif %}
+
+        {% for section in project.sections if section.kind not in ['overview', 'features'] %}
+        <section class="project-section" aria-labelledby="section-{{ loop.index }}">
+          <h2 class="project-section-title" id="section-{{ loop.index }}">{{ section.title }}</h2>
+          <div class="prose{% if section.has_diagram %} has-diagram{% endif %}">{{ section.html|safe }}</div>
+        </section>
+        {% endfor %}
+      </div>
+
+      <aside class="project-sidebar" aria-label="Project details">
+        {% if project.stack %}
+        <div class="aside-block">
+          <h2>Tech stack</h2>
+          <ul class="tag-list">
+            {% for tech in project.stack %}
+            <li>{{ tech }}</li>
+            {% endfor %}
+          </ul>
+        </div>
+        {% endif %}
+
+        <div class="aside-block">
+          <h2>Status</h2>
+          <p><span class="status status-{{ project.status.value }}">{{ project.status_label }}</span></p>
+          <p class="aside-note">{{ project.status_note }}</p>
+        </div>
+
+        {% if links %}
+        <div class="aside-block">
+          <h2>Links</h2>
+          <ul class="aside-links">
+            {% for label, url, icon_name in links %}
+            <li>
+              <a href="{{ url }}" target="_blank" rel="noopener noreferrer">
+                {{ icon(icon_name, 16) }}<span>{{ label }}</span>{{ icon('arrow-up-right', 14) }}
+              </a>
+            </li>
+            {% endfor %}
+          </ul>
+        </div>
+        {% endif %}
+      </aside>
+    </div>
+
+    {% if previous_project or next_project %}
+    <nav class="project-pager" aria-label="Project navigation">
+      {% if previous_project %}
+      <a class="pager-link pager-prev" href="/projects/{{ previous_project.slug }}">
+        <span class="pager-label">{{ icon('arrow-left', 14) }} Previous project</span>
+        <span class="pager-title">{{ previous_project.name }}</span>
+      </a>
+      {% else %}<span></span>{% endif %}
+      {% if next_project %}
+      <a class="pager-link pager-next" href="/projects/{{ next_project.slug }}">
+        <span class="pager-label">Next project {{ icon('arrow-up-right', 14) }}</span>
+        <span class="pager-title">{{ next_project.name }}</span>
+      </a>
+      {% endif %}
+    </nav>
+    {% endif %}
+  </div>
+</main>
+{% endblock %}

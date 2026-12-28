@@ -1,0 +1,80 @@
+{% macro icon(name, size=20) -%}
+<svg class="icon icon-{{ name }}" width="{{ size }}" height="{{ size }}" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
+{%- if name == "github" -%}
+<path fill="currentColor" d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.55 0-.27-.01-1.17-.01-2.12-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.23-1.28-5.23-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.1 11.1 0 0 1 5.8 0c2.21-1.49 3.18-1.18 3.18-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.38-5.25 5.67.41.36.78 1.06.78 2.14 0 1.55-.01 2.79-.01 3.17 0 .31.21.67.8.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/>
+{%- elif name == "linkedin" -%}
+<path fill="currentColor" d="M20.45 20.45h-3.56v-5.57c0-1.33-.03-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.41v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28ZM5.34 7.43a2.06 2.06 0 1 1 0-4.12 2.06 2.06 0 0 1 0 4.12ZM7.12 20.45H3.55V9h3.57v11.45ZM22.23 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.46c.98 0 1.77-.77 1.77-1.73V1.73C24 .77 23.21 0 22.23 0Z"/>
+{%- elif name == "email" -%}
+<rect x="2.75" y="5" width="18.5" height="14" rx="2.2" stroke="currentColor" stroke-width="1.7"/>
+<path d="m3.5 7.2 8.5 6.1 8.5-6.1" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+{%- elif name == "x" -%}
+<path fill="currentColor" d="M18.9 1.15h3.68l-8.04 9.19L24 22.85h-7.41l-5.8-7.59-6.64 7.59H.47l8.6-9.83L0 1.15h7.59l5.25 6.93 6.06-6.93Zm-1.29 19.49h2.04L6.49 3.24H4.3l13.31 17.4Z"/>
+{%- elif name == "youtube" -%}
+<path fill="currentColor" d="M23.5 6.19a3.02 3.02 0 0 0-2.12-2.14C19.5 3.5 12 3.5 12 3.5s-7.5 0-9.38.55A3.02 3.02 0 0 0 .5 6.19 31.5 31.5 0 0 0 0 12a31.5 31.5 0 0 0 .5 5.81 3.02 3.02 0 0 0 2.12 2.14c1.88.55 9.38.55 9.38.55s7.5 0 9.38-.55a3.02 3.02 0 0 0 2.12-2.14A31.5 31.5 0 0 0 24 12a31.5 31.5 0 0 0-.5-5.81ZM9.55 15.57V8.43L15.82 12l-6.27 3.57Z"/>
+{%- elif name == "instagram" -%}
+<rect x="2.8" y="2.8" width="18.4" height="18.4" rx="5.2" stroke="currentColor" stroke-width="1.8"/>
+<circle cx="12" cy="12" r="4.1" stroke="currentColor" stroke-width="1.8"/>
+<circle cx="17.5" cy="6.5" r="1.15" fill="currentColor"/>
+{%- elif name == "leetcode" -%}
+<path fill="currentColor" d="M13.48 0c-.36 0-.71.15-.96.44L7.12 6.23 3.26 10.35a5.27 5.27 0 0 0-1.21 2.1 5.35 5.35 0 0 0-.12.52 5.53 5.53 0 0 0 .06 2.36c.07.36.19.7.35 1.02a5.94 5.94 0 0 0 1.27 1.82l4.28 4.19.04.04c2.25 2.16 5.85 2.13 8.06-.08l2.4-2.39c.54-.54.54-1.41 0-1.95a1.38 1.38 0 0 0-1.95 0l-2.4 2.39a3.02 3.02 0 0 1-4.2.04l-.02-.02-4.28-4.19a3.03 3.03 0 0 1-.95-2.26c0-.18.02-.36.07-.53.1-.42.31-.81.62-1.16l3.9-4.15c1.06-1.13 3.2-1.27 4.43-.28l3.5 2.83c.6.48 1.46.39 1.94-.2a1.38 1.38 0 0 0-.2-1.95l-3.5-2.83a6.58 6.58 0 0 0-2.78-1.2l2.02-2.16A1.38 1.38 0 0 0 13.48 0Zm-2.87 12.82a1.38 1.38 0 0 0 0 2.76h10.18a1.38 1.38 0 0 0 0-2.76H10.61Z"/>
+{%- elif name == "devpost" -%}
+<rect x="2.6" y="2.6" width="18.8" height="18.8" rx="5" stroke="currentColor" stroke-width="1.8"/>
+<path d="M8.3 7.8h3.2a4.2 4.2 0 0 1 0 8.4H8.3V7.8Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+{%- elif name == "download" -%}
+<path d="M12 3.5v11.2m0 0 4.2-4.2M12 14.7 7.8 10.5M4.5 20h15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+{%- elif name == "document" -%}
+<path d="M7 2.8h6.6L18 7.2v14H7V2.8Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+<path d="M13.4 2.9v4.5H18M9.8 11.5h4.4M9.8 15h4.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+{%- elif name == "arrow-up-right" -%}
+<path d="M7 17 17 7M8.5 7H17v8.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+{%- elif name == "arrow-right" -%}
+<path d="M4 12h15m0 0-5.5-5.5M19 12l-5.5 5.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+{%- elif name == "arrow-left" -%}
+<path d="M19 12H5m0 0 6-6m-6 6 6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+{%- elif name == "arrow-up" -%}
+<path d="M12 19V5m0 0-6 6m6-6 6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+{%- elif name == "arrow-down" -%}
+<path d="M12 5v14m0 0 6-6m-6 6-6-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+{%- elif name == "sun" -%}
+<circle cx="12" cy="12" r="3.7" stroke="currentColor" stroke-width="1.7"/>
+<path d="M12 2.5v2.1M12 19.4v2.1M4.6 4.6l1.5 1.5M17.9 17.9l1.5 1.5M2.5 12h2.1M19.4 12h2.1M4.6 19.4l1.5-1.5M17.9 6.1l1.5-1.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+{%- elif name == "moon" -%}
+<path d="M20.6 14.4A8.6 8.6 0 0 1 9.6 3.4 8.6 8.6 0 1 0 20.6 14.4Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+{%- elif name == "menu" -%}
+<path d="M4 7h16M4 12h16M4 17h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+{%- elif name == "close" -%}
+<path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+{%- elif name == "mic" -%}
+<rect x="9" y="3" width="6" height="11" rx="3" stroke="currentColor" stroke-width="1.7"/>
+<path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M9 21h6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+{%- elif name == "send" -%}
+<path d="M4.5 12 20 4.5 14.5 20l-3.1-6.4L4.5 12Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+<path d="m11.4 13.6 3.4-3.4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+{%- elif name == "pause" -%}
+<path d="M8.5 5.5v13M15.5 5.5v13" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+{%- elif name == "play" -%}
+<path d="M8 5.4v13.2L19 12 8 5.4Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+{%- elif name == "star" -%}
+<path fill="currentColor" d="M12 1.8c.5 4.6 2.8 7.6 9.7 9.9v.6c-6.9 2.3-9.2 5.3-9.7 9.9h-.6c-.5-4.6-2.8-7.6-9.7-9.9v-.6c6.9-2.3 9.2-5.3 9.7-9.9h.6Z"/>
+{%- elif name == "check" -%}
+<path d="m5 12.5 4.4 4.4L19 6.9" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+{%- elif name == "alert" -%}
+<circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.7"/>
+<path d="M12 7.4v5.4M12 16.3v.2" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+{%- elif name == "spark" -%}
+<path d="M12 3v5M12 16v5M3 12h5M16 12h5M6.2 6.2l2.5 2.5M15.3 15.3l2.5 2.5M17.8 6.2l-2.5 2.5M8.7 15.3l-2.5 2.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+{%- elif name == "pointer" -%}
+<path d="M5 3.5 19 11l-6.1 1.9L10.5 19 5 3.5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+{%- elif name == "refresh" -%}
+<path d="M19 8.5A8 8 0 0 0 5.6 6.4L4 8M4 4v4h4M5 15.5a8 8 0 0 0 13.4 2.1L20 16m0 4v-4h-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+{%- endif -%}
+</svg>
+{%- endmacro %}
+
+{% macro terminal_logo() -%}
+<svg class="terminal-logo" viewBox="0 0 100 100" fill="none" aria-hidden="true" focusable="false">
+  <rect x="15" y="15" width="70" height="70" rx="14" stroke="currentColor" stroke-width="2.5"/>
+  <path d="M30 35 L47 50 L30 65" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path class="terminal-cursor" d="M54 65 H71" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
+</svg>
+{%- endmacro %}
