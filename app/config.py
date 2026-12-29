@@ -13,6 +13,10 @@ def _split_csv(value: str) -> list[str]:
     return [part.strip() for part in value.split(",") if part.strip()]
 
 
+def _is_free_model(model: str) -> bool:
+    return model == "openrouter/free" or model.endswith(":free")
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=ROOT_DIR / ".env",
@@ -41,9 +45,10 @@ class Settings(BaseSettings):
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
     openrouter_connect_timeout: float = 5.0
     openrouter_read_timeout: float = 30.0
-    openrouter_total_timeout: float = 60.0
+    openrouter_total_timeout: float = 45.0
     openrouter_max_tokens: int = 500
     openrouter_temperature: float = 0.3
+    chat_api_enabled: bool = False
 
     github_username: str = "Abhishrmpy"
     github_token: SecretStr | None = None
@@ -54,21 +59,43 @@ class Settings(BaseSettings):
     max_history_chars: int = 8000
     max_request_body_bytes: int = 16384
 
-    rate_limit_per_minute: int = 10
-    rate_limit_per_hour: int = 60
-    rate_limit_per_day: int = 150
-    global_daily_call_limit: int = 500
-    max_concurrent_generations: int = 8
-    max_tracked_clients: int = 10000
+    upstash_redis_rest_url: str = ""
+    upstash_redis_rest_token: SecretStr | None = None
+    upstash_redis_timeout_seconds: float = Field(default=3.0, gt=0)
+    trust_proxy_headers: bool = False
+
+    rate_limit_per_minute: int = Field(default=3, ge=1)
+    rate_limit_per_day: int = Field(default=10, ge=1)
+    global_daily_call_limit: int = Field(default=40, ge=1)
+    max_concurrent_generations: int = Field(default=2, ge=1)
+    concurrency_lease_seconds: int = Field(default=90, ge=1)
 
     cache_enabled: bool = True
-    cache_ttl_seconds: int = 3600
-    cache_max_entries: int = 256
+    cache_ttl_seconds: int = Field(default=3600, ge=1)
 
     @field_validator("log_level", mode="before")
     @classmethod
     def _normalize_log_level(cls, value: object) -> str:
         return str(value).strip().upper()
+
+    @field_validator("openrouter_model")
+    @classmethod
+    def _validate_primary_model_is_free(cls, value: str) -> str:
+        model = value.strip()
+        if model and not _is_free_model(model):
+            raise ValueError("OPENROUTER_MODEL must be a free model: use openrouter/free or a :free model ID")
+        return model
+
+    @field_validator("openrouter_fallback_models")
+    @classmethod
+    def _validate_fallback_models_are_free(cls, value: str) -> str:
+        models = _split_csv(value)
+        for model in models:
+            if not _is_free_model(model):
+                raise ValueError(
+                    "OPENROUTER_FALLBACK_MODELS must contain only openrouter/free or :free model IDs"
+                )
+        return ",".join(models)
 
     @field_validator("github_username", mode="before")
     @classmethod
@@ -96,6 +123,20 @@ class Settings(BaseSettings):
         return self.openrouter_api_key.get_secret_value().strip()
 
     @property
+    def upstash_url(self) -> str:
+        return self.upstash_redis_rest_url.strip().rstrip("/")
+
+    @property
+    def upstash_token(self) -> str:
+        if self.upstash_redis_rest_token is None:
+            return ""
+        return self.upstash_redis_rest_token.get_secret_value().strip()
+
+    @property
+    def upstash_configured(self) -> bool:
+        return bool(self.upstash_url and self.upstash_token)
+
+    @property
     def llm_enabled(self) -> bool:
         return bool(self.api_key and self.openrouter_model.strip())
 
@@ -110,9 +151,13 @@ class Settings(BaseSettings):
         return bool(self.github_username and self.github_token_value)
 
     @property
+    def fallback_models(self) -> list[str]:
+        return _split_csv(self.openrouter_fallback_models)
+
+    @property
     def model_chain(self) -> list[str]:
         models: list[str] = []
-        for model in [self.openrouter_model, *_split_csv(self.openrouter_fallback_models)]:
+        for model in [self.openrouter_model, *self.fallback_models]:
             cleaned = model.strip()
             if cleaned and cleaned not in models:
                 models.append(cleaned)

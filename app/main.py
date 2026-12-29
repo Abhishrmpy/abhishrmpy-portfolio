@@ -8,8 +8,11 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from app.ai.openrouter import OpenRouterService
 from app.api import activity as activity_api
+from app.api import chat as chat_api
 from app.api import health as health_api
+from app.chat_protection import build_chat_protection
 from app.config import Settings
 from app.errors import register_exception_handlers
 from app.github import GitHubActivityService
@@ -32,6 +35,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     configure_logging(settings.log_level, settings.log_json)
     repository = KnowledgeRepository(settings.knowledge_dir)
     github_activity = GitHubActivityService(settings)
+    openrouter = OpenRouterService(settings)
+    chat_protection = build_chat_protection(settings)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -43,12 +48,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "version": settings.app_version,
                 "docs_enabled": settings.docs_enabled,
                 "llm_enabled": settings.llm_enabled,
+                "chat_api_enabled": settings.chat_api_enabled,
                 "github_configured": settings.github_configured,
             },
         )
         try:
             yield
         finally:
+            close_protection = getattr(app.state.chat_protection, "aclose", None)
+            if close_protection is not None:
+                try:
+                    await close_protection()
+                except Exception:
+                    logger.warning(
+                        "Failed to close chat protection store",
+                        extra={"event": "chat_protection_close_failed"},
+                    )
             logger.info("Application stopped", extra={"event": "app_stopped"})
 
     docs_enabled = settings.docs_enabled
@@ -63,6 +78,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.knowledge = repository
     app.state.github_activity = github_activity
+    app.state.openrouter = openrouter
+    app.state.chat_protection = chat_protection
     app.state.templates = create_templates(settings.templates_dir)
 
     register_exception_handlers(app)
@@ -76,6 +93,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.mount("/static", StaticFiles(directory=settings.static_dir), name="static")
     app.include_router(health_api.router)
     app.include_router(activity_api.router)
+    app.include_router(chat_api.router)
     app.include_router(web_routes.router)
 
     return app

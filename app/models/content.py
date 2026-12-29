@@ -4,7 +4,7 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class ContentSection(BaseModel):
@@ -69,10 +69,10 @@ class ProblemSolving(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     preferred_language: str | None = None
-    leetcode_stats: list[MetaItem] = []
-    coding_profiles: list[LinkItem] = []
-    dsa_repositories: list[LinkItem] = []
-    achievements: list[str] = []
+    leetcode_stats: list[MetaItem] = Field(default_factory=list)
+    coding_profiles: list[LinkItem] = Field(default_factory=list)
+    dsa_repositories: list[LinkItem] = Field(default_factory=list)
+    achievements: list[str] = Field(default_factory=list)
 
     @property
     def has_content(self) -> bool:
@@ -96,8 +96,8 @@ class EducationEntry(BaseModel):
     location: str | None = None
     expected_graduation: str | None = None
     status: str | None = None
-    coursework: list[str] = []
-    extra_sections: list[ContentSection] = []
+    coursework: list[str] = Field(default_factory=list)
+    extra_sections: list[ContentSection] = Field(default_factory=list)
 
 
 class ExperienceEntry(BaseModel):
@@ -106,8 +106,8 @@ class ExperienceEntry(BaseModel):
     name: str
     role: str | None = None
     heading: str
-    meta: list[MetaItem] = []
-    bullets: list[str] = []
+    meta: list[MetaItem] = Field(default_factory=list)
+    bullets: list[str] = Field(default_factory=list)
     category: Literal["hackathon", "achievement"]
 
 
@@ -137,8 +137,8 @@ class Project(BaseModel):
     live_url: str | None = None
     api_docs_url: str | None = None
     summary: str
-    sections: list[ContentSection] = []
-    features: list[str] = []
+    sections: list[ContentSection] = Field(default_factory=list)
+    features: list[str] = Field(default_factory=list)
 
     @property
     def has_diagram(self) -> bool:
@@ -173,14 +173,14 @@ class SiteContent(BaseModel):
     summary_text: str
     objective_html: str
     objective_text: str
-    interests: list[str] = []
-    about_extra_sections: list[ContentSection] = []
-    skills: list[SkillCategory] = []
-    problem_solving: ProblemSolving = ProblemSolving()
-    education: list[EducationEntry] = []
-    experience: list[ExperienceEntry] = []
-    projects: list[Project] = []
-    socials: list[SocialLink] = []
+    interests: list[str] = Field(default_factory=list)
+    about_extra_sections: list[ContentSection] = Field(default_factory=list)
+    skills: list[SkillCategory] = Field(default_factory=list)
+    problem_solving: ProblemSolving = Field(default_factory=ProblemSolving)
+    education: list[EducationEntry] = Field(default_factory=list)
+    experience: list[ExperienceEntry] = Field(default_factory=list)
+    projects: list[Project] = Field(default_factory=list)
+    socials: list[SocialLink] = Field(default_factory=list)
     photo: PhotoInfo | None = None
     resume: ResumeInfo | None = None
 

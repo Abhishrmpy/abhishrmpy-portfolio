@@ -80,6 +80,18 @@ def test_security_headers_and_request_id_on_html_and_api() -> None:
             assert response.headers["Content-Type"].startswith("text/html")
 
 
+def test_microphone_permissions_policy_is_scoped_to_chat_page() -> None:
+    app = make_app()
+    with TestClient(app) as client:
+        chat = client.get("/chat")
+        home = client.get("/")
+        project = client.get("/projects/internsetu")
+
+    assert chat.headers["Permissions-Policy"] == "camera=(), microphone=(self), geolocation=()"
+    assert home.headers["Permissions-Policy"] == "camera=(), microphone=(), geolocation=()"
+    assert project.headers["Permissions-Policy"] == "camera=(), microphone=(), geolocation=()"
+
+
 def test_request_id_is_generated_not_accepted_from_client() -> None:
     app = make_app()
     with TestClient(app) as client:

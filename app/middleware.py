@@ -131,6 +131,7 @@ class SecurityHeadersMiddleware:
 
         path = scope.get("path", "")
         is_project_page = path.startswith("/projects/")
+        is_chat_page = path == "/chat" or path.startswith("/chat/")
 
         async def send_wrapper(message: Message) -> None:
             if message["type"] == "http.response.start":
@@ -142,7 +143,12 @@ class SecurityHeadersMiddleware:
                 headers.setdefault("X-Content-Type-Options", "nosniff")
                 headers.setdefault("X-Frame-Options", "DENY")
                 headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
-                headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+                permissions_policy = (
+                    "camera=(), microphone=(self), geolocation=()"
+                    if is_chat_page
+                    else "camera=(), microphone=(), geolocation=()"
+                )
+                headers.setdefault("Permissions-Policy", permissions_policy)
                 headers.setdefault("Cross-Origin-Opener-Policy", "same-origin")
                 headers.setdefault("Cross-Origin-Resource-Policy", "same-origin")
                 if self.production:

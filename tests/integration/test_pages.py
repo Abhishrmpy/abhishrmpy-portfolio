@@ -388,6 +388,7 @@ def test_chat_preview_preserves_composer_and_safe_visual_markup() -> None:
     with TestClient(make_app()) as client:
         response = client.get("/chat")
         script = client.get("/static/js/chat.js")
+        markdown = client.get("/static/js/ai-markdown.js")
 
     assert response.status_code == 200
     body = response.text
@@ -399,7 +400,15 @@ def test_chat_preview_preserves_composer_and_safe_visual_markup() -> None:
         "Ask anything about Abhishek...",
         "data-glyph-canvas",
         'class="ai-ambient-gradient" aria-hidden="true"',
-        "Preview interface",
+        "data-clear-chat",
+        "data-stop",
+        'id="ai-voice-disclosure"',
+        "browser's speech-recognition service",
+        "does not record or store audio",
+        'aria-label="Start voice input"',
+        'aria-describedby="ai-voice-disclosure"',
+        "/static/js/ai-markdown.js",
+        "Answers are grounded in Abhishek's portfolio knowledge.",
     ]:
         assert phrase in body
 
@@ -408,10 +417,18 @@ def test_chat_preview_preserves_composer_and_safe_visual_markup() -> None:
     assert "ai-gradient-core" not in body
     assert "ai-gradient-ring" not in body
     assert "data-theme-toggle" not in body
+    assert "Preview interface" not in body
+    assert "not available yet" not in body
     assert script.status_code == 200
+    assert markdown.status_code == 200
     assert "AbhiGlyph" in script.text
+    assert "SpeechRecognition" in script.text
+    assert "webkitSpeechRecognition" in script.text
     assert "getUserMedia" not in script.text
     assert "innerHTML" not in script.text
+    assert "AbhiMarkdown" in markdown.text
+    assert "innerHTML" not in markdown.text
+    assert "insertAdjacentHTML" not in markdown.text
 
 
 def test_ambient_gradient_matches_approved_visual_contract() -> None:

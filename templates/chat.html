@@ -2,7 +2,7 @@
 {% from "partials/icons.html" import icon, terminal_logo %}
 
 {% block title %}Ask AI — {{ content.name }}{% endblock %}
-{% block description %}Conversational AI preview for {{ content.name }}.{% endblock %}
+{% block description %}Conversational AI assistant for {{ content.name }}.{% endblock %}
 {% block body_class %}page-chat{% endblock %}
 
 {% block header %}
@@ -23,6 +23,10 @@
         <span class="motion-toggle-icon motion-toggle-icon--play">{{ icon('play', 13) }}</span>
         <span data-motion-label>Pause motion</span>
       </button>
+      <button class="ai-clear" type="button" data-clear-chat aria-label="Clear conversation" title="Clear conversation" disabled>
+        <span class="ai-clear-icon" aria-hidden="true">{{ icon('close', 12) }}</span>
+        <span>Clear</span>
+      </button>
     </div>
   </div>
 </header>
@@ -32,7 +36,7 @@
 <main id="main" class="ai-stage" data-ai-root data-ai-state="idle">
   <div class="ai-scene">
     <div class="ai-ambient-gradient" aria-hidden="true"></div>
-    <p class="visually-hidden" data-ai-state-label role="status" aria-live="polite">AI preview state: idle</p>
+    <p class="visually-hidden" data-ai-state-label role="status" aria-live="polite">AI state: idle</p>
 
     <div class="ai-conversation" data-conversation hidden role="region" aria-label="Conversation">
       <ol class="ai-messages" data-messages role="log" aria-live="polite" aria-relevant="additions text" aria-label="Chat messages"></ol>
@@ -51,13 +55,16 @@
       <div class="ai-composer-row">
         <label class="visually-hidden" for="ai-input">Ask a question about {{ content.name }}</label>
         <textarea id="ai-input" class="ai-input" name="message" rows="1" maxlength="500" placeholder="Ask anything about Abhishek..." autocomplete="off" data-ai-input></textarea>
-        <button class="ai-mic" type="button" data-mic aria-label="Voice input — planned for M4" title="Voice input is planned for M4">{{ icon('mic', 18) }}</button>
+        <button class="ai-mic" type="button" data-mic aria-label="Start voice input" title="Start voice input" aria-pressed="false" aria-describedby="ai-voice-disclosure">{{ icon('mic', 18) }}</button>
         <button class="ai-send" type="submit" aria-label="Send message" title="Send">{{ icon('send', 18) }}</button>
+        <button class="ai-stop" type="button" data-stop aria-label="Stop generating" title="Stop generating" hidden></button>
       </div>
       <div class="glyph-mound" aria-hidden="true"><canvas class="glyph-canvas" data-glyph-canvas></canvas></div>
     </form>
 
-    <p class="ai-pending" role="status" aria-live="polite">Preview interface — live AI replies arrive in M3 and voice input in M4. Suggested questions fill the composer for now.</p>
+    <p class="ai-voice-disclosure" id="ai-voice-disclosure"><strong>Voice input:</strong> Uses your browser's speech-recognition service, which may send microphone audio to its provider. This site does not record or store audio. Edit the transcript before sending; if voice is unavailable, type your question instead.</p>
+
+    <p class="ai-pending" role="status" aria-live="polite">Answers are grounded in Abhishek's portfolio knowledge. Verify important details.</p>
   </div>
 </main>
 {% endblock %}
@@ -65,5 +72,6 @@
 {% block footer %}{% endblock %}
 
 {% block scripts %}
+<script src="/static/js/ai-markdown.js" defer></script>
 <script src="/static/js/chat.js" defer></script>
 {% endblock %}
