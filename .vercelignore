@@ -5,6 +5,7 @@ venv/
 
 # Git and local tooling caches
 .git/
+.vscode/
 __pycache__/
 *.py[cod]
 .pytest_cache/
