@@ -239,6 +239,36 @@ async def test_total_timeout_cancels_pending_open() -> None:
 
 
 @pytest.mark.asyncio
+async def test_external_total_timeout_override_is_enforced() -> None:
+    class SlowTransport(httpx.AsyncBaseTransport):
+        async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+            await asyncio.sleep(10)
+            return sse_response(done_chunk())
+
+    service = OpenRouterService(
+        make_settings(openrouter_total_timeout=10.0),
+        transport=SlowTransport(),
+    )
+    with pytest.raises(OpenRouterTimeoutError):
+        await asyncio.wait_for(service.open_stream(MESSAGES, total_timeout=0.05), timeout=1.0)
+
+
+@pytest.mark.asyncio
+async def test_nonpositive_total_timeout_fails_before_provider_request() -> None:
+    calls = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        return sse_response(done_chunk())
+
+    service = OpenRouterService(make_settings(), transport=httpx.MockTransport(handler))
+    with pytest.raises(OpenRouterTimeoutError):
+        await service.open_stream(MESSAGES, total_timeout=0)
+    assert calls == 0
+
+
+@pytest.mark.asyncio
 async def test_stream_timeout_emits_failure_and_closes_provider() -> None:
     class SlowStream(httpx.AsyncByteStream):
         def __init__(self) -> None:

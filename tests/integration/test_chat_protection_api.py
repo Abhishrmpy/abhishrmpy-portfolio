@@ -11,7 +11,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.ai.openrouter import OpenRouterService
-from app.chat_protection import ChatProtectionService, UpstashChatStore
+from app.api.chat import _llm_timeout_budget
+from app.chat_protection import ChatProtectionService, InMemoryChatStore, UpstashChatStore
 from app.config import Settings
 from app.main import create_app
 
@@ -349,6 +350,54 @@ def test_production_fails_closed_without_quota_storage() -> None:
     assert response.headers["Retry-After"] == "5"
     assert calls == []
     assert "test-secret" not in response.text
+
+
+def test_llm_timeout_budget_reserves_redis_retries_cache_and_cleanup() -> None:
+    settings = make_settings(
+        upstash_redis_rest_url="https://example.upstash.io",
+        upstash_redis_rest_token="test-token",
+        upstash_redis_timeout_seconds=5.0,
+        openrouter_total_timeout=45.0,
+    )
+
+    assert _llm_timeout_budget(settings, 0.0, has_cache_write=False) == 45.0
+    assert _llm_timeout_budget(settings, 10.0, has_cache_write=False) == 38.5
+    assert _llm_timeout_budget(settings, 10.0, has_cache_write=True) == 28.0
+    assert _llm_timeout_budget(settings, 60.0, has_cache_write=False) == 0.0
+    assert _llm_timeout_budget(make_settings(), 0.0, has_cache_write=False) == 45.0
+
+
+def test_stream_releases_redis_lease_only_once() -> None:
+    calls: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(json.loads(request.content)["model"])
+        return sse_response("Answer.")
+
+    class CountingStore(InMemoryChatStore):
+        releases = 0
+
+        async def release_lease(self, lease_id: str) -> None:
+            self.releases += 1
+            await super().release_lease(lease_id)
+
+    settings = make_settings(
+        openrouter_api_key="test-secret",
+        rate_limit_per_minute=10,
+        rate_limit_per_day=10,
+        cache_enabled=False,
+    )
+    app = create_app(settings)
+    app.state.openrouter = OpenRouterService(settings, transport=httpx.MockTransport(handler))
+    store = CountingStore(settings)
+    app.state.chat_protection.store = store
+
+    with TestClient(app) as client:
+        response = client.post("/api/chat", json={"message": "Hello"})
+
+    assert response.status_code == 200
+    assert len(calls) == 1
+    assert store.releases == 1
 
 
 def test_production_fails_closed_when_redis_is_unavailable(

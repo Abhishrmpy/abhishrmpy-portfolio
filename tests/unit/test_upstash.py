@@ -107,7 +107,11 @@ async def test_upstash_client_maps_errors_without_leaking_token(response: httpx.
 
 @pytest.mark.asyncio
 async def test_upstash_client_maps_transport_errors() -> None:
+    calls = 0
+
     def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
         raise httpx.ConnectError("connection failed", request=request)
 
     client = make_client(httpx.MockTransport(handler))
@@ -116,6 +120,74 @@ async def test_upstash_client_maps_transport_errors() -> None:
             await client.command("PING")
     finally:
         await client.aclose()
+
+    assert calls == 2
+
+
+@pytest.mark.asyncio
+async def test_upstash_client_retries_safe_connect_failure_once() -> None:
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        if len(requests) == 1:
+            raise httpx.ConnectTimeout("connect timed out", request=request)
+        return httpx.Response(200, json={"result": "PONG"})
+
+    client = make_client(httpx.MockTransport(handler))
+    try:
+        assert await client.command("PING") == "PONG"
+    finally:
+        await client.aclose()
+
+    assert len(requests) == 2
+    assert [json.loads(request.content) for request in requests] == [["PING"], ["PING"]]
+
+
+@pytest.mark.asyncio
+async def test_upstash_client_retries_connect_error_before_eval_is_sent() -> None:
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        if len(requests) == 1:
+            raise httpx.ConnectError("connection reset during handshake", request=request)
+        return httpx.Response(200, json={"result": [1, 0, 0, 1]})
+
+    client = make_client(httpx.MockTransport(handler))
+    try:
+        result = await client.eval("return {1}", ["key-a"], [7])
+    finally:
+        await client.aclose()
+
+    assert result == [1, 0, 0, 1]
+    assert len(requests) == 2
+    assert [json.loads(request.content) for request in requests] == [
+        ["EVAL", "return {1}", 1, "key-a", 7],
+        ["EVAL", "return {1}", 1, "key-a", 7],
+    ]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("error_type", [httpx.ReadTimeout, httpx.WriteTimeout])
+async def test_upstash_client_does_not_retry_ambiguous_command_failures(
+    error_type: type[httpx.TimeoutException],
+) -> None:
+    calls = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        raise error_type("ambiguous timeout", request=request)
+
+    client = make_client(httpx.MockTransport(handler))
+    try:
+        with pytest.raises(UpstashRedisError):
+            await client.command("EVAL", "return 1", 0)
+    finally:
+        await client.aclose()
+
+    assert calls == 1
 
 
 @pytest.mark.asyncio

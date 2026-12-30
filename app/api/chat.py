@@ -2,8 +2,9 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 
 from fastapi import APIRouter, Request
 from sse_starlette.sse import EventSourceResponse
@@ -44,6 +45,21 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api", tags=["chat"])
 _SSE_HEADERS = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
+_REQUEST_BUDGET_SECONDS = 59.0
+
+
+def _llm_timeout_budget(
+    settings: Settings,
+    elapsed_seconds: float,
+    *,
+    has_cache_write: bool,
+) -> float:
+    redis_operation_bound = 0.0
+    if settings.upstash_configured:
+        redis_operation_bound = settings.upstash_redis_timeout_seconds * 2 + 0.5
+    reserved = redis_operation_bound * (2 if has_cache_write else 1)
+    remaining = _REQUEST_BUDGET_SECONDS - elapsed_seconds - reserved
+    return max(0.0, min(settings.openrouter_total_timeout, remaining))
 
 
 def _validate_chat_limits(body: ChatRequest, settings: Settings) -> None:
@@ -115,6 +131,7 @@ async def _sse_event_generator(
     protection: ChatProtectionService | None = None,
     lease_id: str | None = None,
     cache_key: str | None = None,
+    release_lease: Callable[[], Awaitable[None]] | None = None,
 ) -> AsyncIterator[dict[str, str]]:
     chunks: list[str] = []
     try:
@@ -163,12 +180,15 @@ async def _sse_event_generator(
         try:
             await stream.aclose()
         finally:
-            if protection is not None and lease_id is not None:
+            if release_lease is not None:
+                await release_lease()
+            elif protection is not None and lease_id is not None:
                 await protection.release_stream_lease(lease_id)
 
 
 @router.post("/chat", summary="Stream a portfolio-grounded chat response")
 async def chat(request: Request, body: ChatRequest) -> EventSourceResponse:
+    request_started = time.monotonic()
     settings: Settings = request.app.state.settings
     if not settings.chat_api_enabled:
         raise AppError(
@@ -233,14 +253,32 @@ async def chat(request: Request, body: ChatRequest) -> EventSourceResponse:
         raise _protection_unavailable_error() from exc
 
     service: OpenRouterService = request.app.state.openrouter
+    lease_released = False
+
+    async def release_lease_once() -> None:
+        nonlocal lease_released
+        if lease_released:
+            return
+        lease_released = True
+        await protection.release_stream_lease(lease_id)
 
     async def on_attempt() -> None:
         await protection.consume_provider_attempt(request_id)
 
+    llm_budget = _llm_timeout_budget(
+        settings,
+        time.monotonic() - request_started,
+        has_cache_write=cache_key is not None,
+    )
+
     lease_handed_off = False
     try:
         try:
-            stream = await service.open_stream(messages, on_attempt=on_attempt)
+            stream = await service.open_stream(
+                messages,
+                on_attempt=on_attempt,
+                total_timeout=llm_budget,
+            )
         except OpenRouterNotConfiguredError as exc:
             raise AppError(
                 503,
@@ -280,9 +318,10 @@ async def chat(request: Request, body: ChatRequest) -> EventSourceResponse:
                 protection=protection,
                 lease_id=lease_id,
                 cache_key=cache_key,
+                release_lease=release_lease_once,
             ),
             headers=_SSE_HEADERS,
-            background=BackgroundTask(protection.release_stream_lease, lease_id),
+            background=BackgroundTask(release_lease_once),
         )
         lease_handed_off = True
         return response
@@ -300,7 +339,7 @@ async def chat(request: Request, body: ChatRequest) -> EventSourceResponse:
         raise _protection_unavailable_error() from exc
     finally:
         if not lease_handed_off:
-            await protection.release_stream_lease(lease_id)
+            await release_lease_once()
 
 
 @router.get("/status", response_model=SystemStatus, summary="Public application status")

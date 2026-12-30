@@ -61,7 +61,7 @@ class Settings(BaseSettings):
 
     upstash_redis_rest_url: str = ""
     upstash_redis_rest_token: SecretStr | None = None
-    upstash_redis_timeout_seconds: float = Field(default=3.0, gt=0)
+    upstash_redis_timeout_seconds: float = Field(default=5.0, gt=0)
     trust_proxy_headers: bool = False
 
     rate_limit_per_minute: int = Field(default=3, ge=1)

@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import asyncio
 import contextlib
 from typing import Any
 
 import httpx
+
+_SAFE_CONNECT_ERRORS = (httpx.ConnectTimeout, httpx.ConnectError, httpx.PoolTimeout)
 
 
 class UpstashRedisError(Exception):
@@ -11,12 +14,15 @@ class UpstashRedisError(Exception):
 
 
 class UpstashRedisClient:
+    _MAX_CONNECT_ATTEMPTS = 2
+    _CONNECT_RETRY_DELAY_SECONDS = 0.1
+
     def __init__(
         self,
         url: str,
         token: str,
         *,
-        timeout: float = 3.0,
+        timeout: float = 5.0,
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         cleaned_url = url.strip().rstrip("/")
@@ -34,6 +40,11 @@ class UpstashRedisClient:
             self._client = httpx.AsyncClient(
                 timeout=httpx.Timeout(self._timeout),
                 transport=self._transport,
+                limits=httpx.Limits(
+                    max_connections=10,
+                    max_keepalive_connections=5,
+                    keepalive_expiry=30.0,
+                ),
             )
         return self._client
 
@@ -41,10 +52,26 @@ class UpstashRedisClient:
         if not args:
             raise ValueError("At least one Redis command argument is required.")
         headers = {"Authorization": f"Bearer {self._token}"}
-        try:
-            response = await self._get_client().post(self._url, headers=headers, json=list(args))
-        except httpx.HTTPError as exc:
-            raise UpstashRedisError("Upstash Redis request failed.") from exc
+        payload = list(args)
+        response: httpx.Response | None = None
+        last_error: httpx.HTTPError | None = None
+        for attempt in range(self._MAX_CONNECT_ATTEMPTS):
+            try:
+                response = await self._get_client().post(
+                    self._url,
+                    headers=headers,
+                    json=payload,
+                )
+                break
+            except _SAFE_CONNECT_ERRORS as exc:
+                last_error = exc
+                if attempt + 1 >= self._MAX_CONNECT_ATTEMPTS:
+                    raise UpstashRedisError("Upstash Redis request failed.") from exc
+                await asyncio.sleep(self._CONNECT_RETRY_DELAY_SECONDS)
+            except httpx.HTTPError as exc:
+                raise UpstashRedisError("Upstash Redis request failed.") from exc
+        if response is None:
+            raise UpstashRedisError("Upstash Redis request failed.") from last_error
 
         if response.status_code != 200:
             raise UpstashRedisError(f"Upstash Redis returned HTTP {response.status_code}.")
