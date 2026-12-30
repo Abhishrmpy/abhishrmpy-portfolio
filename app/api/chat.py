@@ -29,7 +29,7 @@ from app.chat_protection import (
     client_key_from_request,
 )
 from app.config import Settings
-from app.errors import AppError
+from app.errors import AppError, format_retry_after
 from app.models.chat import (
     ChatRequest,
     DoneEvent,
@@ -55,7 +55,7 @@ def _llm_timeout_budget(
     has_cache_write: bool,
 ) -> float:
     redis_operation_bound = 0.0
-    if settings.upstash_configured:
+    if settings.is_production and settings.upstash_configured:
         redis_operation_bound = settings.upstash_redis_timeout_seconds * 2 + 0.5
     reserved = redis_operation_bound * (2 if has_cache_write else 1)
     remaining = _REQUEST_BUDGET_SECONDS - elapsed_seconds - reserved
@@ -85,11 +85,16 @@ def _validate_chat_limits(body: ChatRequest, settings: Settings) -> None:
 
 
 def _rate_limit_app_error(exc: ChatRateLimitedError) -> AppError:
-    message = (
-        "The AI assistant is busy right now. Please try again shortly."
-        if exc.scope == "concurrency"
-        else "Too many requests. Please try again shortly."
-    )
+    retry_in = format_retry_after(exc.retry_after)
+    if exc.scope == "concurrency":
+        prefix = "The AI assistant is busy right now."
+    elif exc.scope == "client_day":
+        prefix = "Daily AI request limit reached."
+    elif exc.scope == "global_quota":
+        prefix = "The AI assistant reached its daily request limit."
+    else:
+        prefix = "Too many requests."
+    message = f"{prefix} Please try again in {retry_in}."
     return AppError(
         429,
         "rate_limited",

@@ -23,14 +23,30 @@ def make_settings(**overrides: object) -> Settings:
 def test_defaults_are_free_only_and_chat_endpoint_gated() -> None:
     settings = make_settings()
 
-    assert settings.openrouter_model == "openrouter/free"
-    assert settings.openrouter_fallback_models == ""
+    assert settings.openrouter_model == "particle-ai/particle-1:free"
+    assert settings.openrouter_fallback_models == (
+        "nvidia/nemotron-3-ultra-550b-a55b:free,nvidia/nemotron-3.5-super-vl:free"
+    )
+    assert settings.openrouter_max_tokens == 1000
     assert settings.openrouter_total_timeout == 45.0
     assert settings.chat_api_enabled is False
     assert settings.upstash_redis_timeout_seconds == 5.0
+    assert settings.rate_limit_per_minute == 3
+    assert settings.rate_limit_per_day == 10
+    assert settings.global_daily_call_limit == 40
+    assert settings.development_rate_limit_per_minute == 10
+    assert settings.development_rate_limit_per_day == 50
+    assert settings.development_global_daily_call_limit == 20
     assert settings.llm_enabled is False
-    assert settings.model_chain == ["openrouter/free"]
-    assert settings.fallback_models == []
+    assert settings.model_chain == [
+        "particle-ai/particle-1:free",
+        "nvidia/nemotron-3-ultra-550b-a55b:free",
+        "nvidia/nemotron-3.5-super-vl:free",
+    ]
+    assert settings.fallback_models == [
+        "nvidia/nemotron-3-ultra-550b-a55b:free",
+        "nvidia/nemotron-3.5-super-vl:free",
+    ]
 
 
 @pytest.mark.parametrize(

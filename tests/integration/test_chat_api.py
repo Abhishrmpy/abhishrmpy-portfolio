@@ -87,7 +87,7 @@ def test_status_reports_only_safe_public_metadata() -> None:
             "configured": True,
             "enabled": True,
             "provider": "openrouter",
-            "model": "openrouter/free",
+            "model": "particle-ai/particle-1:free",
             "fallback_models": ["google/gemma-4-31b-it:free"],
             "free_only": True,
             "streaming": True,
@@ -185,7 +185,8 @@ def test_chat_streams_grounded_response_with_history() -> None:
     request = requests[0]
     assert request.headers["authorization"] == "Bearer test-secret"
     payload = json.loads(request.content)
-    assert payload["model"] == "openrouter/free"
+    assert payload["model"] == "particle-ai/particle-1:free"
+    assert payload["max_tokens"] == 1000
     assert payload["provider"] == ZERO_PRICE
     assert payload["stream"] is True
     messages = payload["messages"]

@@ -33,7 +33,7 @@
 {% endblock %}
 
 {% block main %}
-<main id="main" class="ai-stage" data-ai-root data-ai-state="idle">
+<main id="main" class="ai-stage" data-ai-root data-ai-state="idle" data-verified-links='{{ content.socials | map(attribute="href") | list | tojson }}'>
   <div class="ai-scene">
     <div class="ai-ambient-gradient" aria-hidden="true"></div>
     <p class="visually-hidden" data-ai-state-label role="status" aria-live="polite">AI state: idle</p>
