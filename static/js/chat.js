@@ -29,6 +29,20 @@
   var IDLE_NOTE = "Answers are grounded in Abhishek's portfolio knowledge. Verify important details.";
   var paused = root.dataset.motion === "paused";
 
+  function readVerifiedLinks() {
+    var raw = stage.getAttribute("data-verified-links") || "[]";
+    try {
+      var parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (error) {
+      return [];
+    }
+  }
+
+  if (window.AbhiMarkdown && typeof window.AbhiMarkdown.setVerifiedLinks === "function") {
+    window.AbhiMarkdown.setVerifiedLinks(readVerifiedLinks());
+  }
+
   function clamp(value, min, max) {
     return Math.min(max, Math.max(min, value));
   }
@@ -858,11 +872,37 @@
     return error;
   }
 
+  function formatRetryAfter(seconds) {
+    var total = Math.max(1, Math.floor(Number(seconds) || 0));
+    var units = [
+      [86400, "day"],
+      [3600, "hour"],
+      [60, "minute"],
+      [1, "second"],
+    ];
+    var parts = [];
+    for (var i = 0; i < units.length; i += 1) {
+      var amount = Math.floor(total / units[i][0]);
+      if (amount > 0) {
+        total -= amount * units[i][0];
+        parts.push(amount + " " + units[i][1] + (amount === 1 ? "" : "s"));
+      }
+    }
+    return parts.join(" ");
+  }
+
   async function readErrorResponse(response) {
     var result = {
       message: "The AI assistant is temporarily unavailable. Please try again.",
       retryable: response.status >= 500 || response.status === 429,
     };
+    var retryAfter = 0;
+    try {
+      var retryHeader = response.headers.get("Retry-After");
+      retryAfter = retryHeader ? parseInt(retryHeader, 10) : 0;
+    } catch (error) {
+      retryAfter = 0;
+    }
     try {
       var payload = await response.json();
       if (payload && payload.error) {
@@ -875,6 +915,12 @@
       }
     } catch (error) {
       /* keep the safe fallback message */
+    }
+    if (response.status === 429 && retryAfter > 0 && !/try again in/i.test(result.message)) {
+      var prefix = /busy/i.test(result.message)
+        ? "The AI assistant is busy right now."
+        : "Too many requests.";
+      result.message = prefix + " Please try again in " + formatRetryAfter(retryAfter) + ".";
     }
     return result;
   }
@@ -946,6 +992,7 @@
       var eventName = "message";
       var dataLines = [];
       var sawDone = false;
+      var finishReason = "stop";
 
       var handleLine = function (line) {
         if (line === "") {
@@ -983,6 +1030,9 @@
             scrollConversationToEnd();
           } else if (dispatchedEvent === "done") {
             sawDone = true;
+            if (payload && typeof payload.finish_reason === "string") {
+              finishReason = payload.finish_reason;
+            }
           } else if (dispatchedEvent === "error") {
             var detail = payload && payload.error ? payload.error : {};
             throw createRequestError(
@@ -1043,6 +1093,14 @@
       if (!finishedAssistant.content || !finishedAssistant.content.trim()) {
         finishedAssistant.status = "error";
         finishedAssistant.error = "The assistant returned an empty response. Please try again.";
+        updateMessage(assistantId);
+        finishWithError(request, finishedAssistant.error);
+        return;
+      }
+      if (finishReason === "length") {
+        finishedAssistant.status = "error";
+        finishedAssistant.error =
+          "The response reached the output limit before it finished. Please try again or ask a more specific question.";
         updateMessage(assistantId);
         finishWithError(request, finishedAssistant.error);
         return;

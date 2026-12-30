@@ -11,8 +11,13 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.ai.openrouter import OpenRouterService
-from app.api.chat import _llm_timeout_budget
-from app.chat_protection import ChatProtectionService, InMemoryChatStore, UpstashChatStore
+from app.api.chat import _llm_timeout_budget, _rate_limit_app_error
+from app.chat_protection import (
+    ChatProtectionService,
+    ChatRateLimitedError,
+    InMemoryChatStore,
+    UpstashChatStore,
+)
 from app.config import Settings
 from app.main import create_app
 
@@ -81,8 +86,8 @@ def test_client_rate_limit_returns_429_with_retry_after_and_does_not_call_provid
         return sse_response("Limited answer.")
 
     settings = make_settings(
-        rate_limit_per_minute=3,
-        rate_limit_per_day=10,
+        development_rate_limit_per_minute=3,
+        development_rate_limit_per_day=10,
         cache_enabled=False,
     )
     app = make_app(settings, httpx.MockTransport(handler))
@@ -97,6 +102,8 @@ def test_client_rate_limit_returns_429_with_retry_after_and_does_not_call_provid
     assert error["code"] == "rate_limited"
     assert error["retryable"] is True
     assert "Too many requests" in error["message"]
+    assert "try again in" in error["message"]
+    assert "shortly" not in error["message"]
     assert int(denied.headers["Retry-After"]) >= 1
     assert len(calls) == 3
 
@@ -110,8 +117,8 @@ def test_trusted_proxy_headers_identify_clients_for_rate_limits() -> None:
 
     settings = make_settings(
         trust_proxy_headers=True,
-        rate_limit_per_minute=1,
-        rate_limit_per_day=10,
+        development_rate_limit_per_minute=1,
+        development_rate_limit_per_day=10,
         cache_enabled=False,
     )
     app = make_app(settings, httpx.MockTransport(handler))
@@ -144,9 +151,9 @@ def test_global_quota_counts_fallback_attempts_and_returns_429() -> None:
 
     settings = make_settings(
         openrouter_fallback_models="google/gemma-4-31b-it:free",
-        global_daily_call_limit=2,
-        rate_limit_per_minute=10,
-        rate_limit_per_day=10,
+        development_global_daily_call_limit=2,
+        development_rate_limit_per_minute=10,
+        development_rate_limit_per_day=10,
         cache_enabled=False,
     )
     app = make_app(settings, httpx.MockTransport(handler))
@@ -158,7 +165,7 @@ def test_global_quota_counts_fallback_attempts_and_returns_429() -> None:
 
     assert first.status_code == 200
     assert parse_sse(first.text)[-1][0] == "done"
-    assert attempts == ["openrouter/free", "google/gemma-4-31b-it:free"]
+    assert attempts == ["particle-ai/particle-1:free", "google/gemma-4-31b-it:free"]
     assert second.status_code == 429
     error = second.json()["error"]
     assert error["code"] == "rate_limited"
@@ -176,8 +183,8 @@ def test_global_concurrency_limit_rejects_third_stream_and_cleans_up_lease() -> 
 
     settings = make_settings(
         max_concurrent_generations=2,
-        rate_limit_per_minute=10,
-        rate_limit_per_day=10,
+        development_rate_limit_per_minute=10,
+        development_rate_limit_per_day=10,
         cache_enabled=False,
     )
     app = make_app(settings, httpx.MockTransport(handler))
@@ -210,8 +217,8 @@ def test_approved_faq_without_history_is_cached_and_provider_is_skipped() -> Non
         return sse_response(f"Answer {len(calls)}.")
 
     settings = make_settings(
-        rate_limit_per_minute=10,
-        rate_limit_per_day=10,
+        development_rate_limit_per_minute=10,
+        development_rate_limit_per_day=10,
         cache_enabled=True,
         cache_ttl_seconds=3600,
     )
@@ -266,7 +273,7 @@ def test_cache_skips_truncated_failed_and_aborted_responses() -> None:
         calls += 1
         return responses.pop(0)
 
-    settings = make_settings(rate_limit_per_minute=10, rate_limit_per_day=10)
+    settings = make_settings(development_rate_limit_per_minute=10, development_rate_limit_per_day=10)
     app = make_app(settings, httpx.MockTransport(handler))
     store = app.state.chat_protection.store
     payload = {"message": "What are your skills?"}
@@ -300,8 +307,8 @@ def test_knowledge_change_invalidates_faq_cache(knowledge_copy: Path) -> None:
 
     settings = make_settings(
         knowledge_dir=knowledge_copy,
-        rate_limit_per_minute=3,
-        rate_limit_per_day=10,
+        development_rate_limit_per_minute=3,
+        development_rate_limit_per_day=10,
     )
     app = make_app(settings, httpx.MockTransport(handler))
     payload = {"message": "Tell me about yourself"}
@@ -352,8 +359,21 @@ def test_production_fails_closed_without_quota_storage() -> None:
     assert "test-secret" not in response.text
 
 
+def test_rate_limit_message_uses_actual_retry_duration() -> None:
+    daily = _rate_limit_app_error(ChatRateLimitedError(retry_after=78581, scope="client_day"))
+    assert daily.status_code == 429
+    assert daily.headers == {"Retry-After": "78581"}
+    assert daily.message == (
+        "Daily AI request limit reached. Please try again in 21 hours 49 minutes 41 seconds."
+    )
+
+    busy = _rate_limit_app_error(ChatRateLimitedError(retry_after=30, scope="concurrency"))
+    assert busy.message == "The AI assistant is busy right now. Please try again in 30 seconds."
+
+
 def test_llm_timeout_budget_reserves_redis_retries_cache_and_cleanup() -> None:
     settings = make_settings(
+        app_env="production",
         upstash_redis_rest_url="https://example.upstash.io",
         upstash_redis_rest_token="test-token",
         upstash_redis_timeout_seconds=5.0,
@@ -364,7 +384,13 @@ def test_llm_timeout_budget_reserves_redis_retries_cache_and_cleanup() -> None:
     assert _llm_timeout_budget(settings, 10.0, has_cache_write=False) == 38.5
     assert _llm_timeout_budget(settings, 10.0, has_cache_write=True) == 28.0
     assert _llm_timeout_budget(settings, 60.0, has_cache_write=False) == 0.0
-    assert _llm_timeout_budget(make_settings(), 0.0, has_cache_write=False) == 45.0
+    local_settings = make_settings(
+        app_env="development",
+        upstash_redis_rest_url="https://example.upstash.io",
+        upstash_redis_rest_token="test-token",
+    )
+    assert _llm_timeout_budget(local_settings, 10.0, has_cache_write=False) == 45.0
+    assert _llm_timeout_budget(local_settings, 20.0, has_cache_write=True) == 39.0
 
 
 def test_stream_releases_redis_lease_only_once() -> None:
@@ -383,8 +409,8 @@ def test_stream_releases_redis_lease_only_once() -> None:
 
     settings = make_settings(
         openrouter_api_key="test-secret",
-        rate_limit_per_minute=10,
-        rate_limit_per_day=10,
+        development_rate_limit_per_minute=10,
+        development_rate_limit_per_day=10,
         cache_enabled=False,
     )
     app = create_app(settings)

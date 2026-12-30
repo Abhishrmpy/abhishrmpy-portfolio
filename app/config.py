@@ -40,13 +40,15 @@ class Settings(BaseSettings):
     static_dir: Path = ROOT_DIR / "static"
 
     openrouter_api_key: SecretStr | None = None
-    openrouter_model: str = "openrouter/free"
-    openrouter_fallback_models: str = ""
+    openrouter_model: str = "particle-ai/particle-1:free"
+    openrouter_fallback_models: str = (
+        "nvidia/nemotron-3-ultra-550b-a55b:free,nvidia/nemotron-3.5-super-vl:free"
+    )
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
     openrouter_connect_timeout: float = 5.0
     openrouter_read_timeout: float = 30.0
     openrouter_total_timeout: float = 45.0
-    openrouter_max_tokens: int = 500
+    openrouter_max_tokens: int = Field(default=1000, ge=1, le=4096)
     openrouter_temperature: float = 0.3
     chat_api_enabled: bool = False
 
@@ -67,6 +69,9 @@ class Settings(BaseSettings):
     rate_limit_per_minute: int = Field(default=3, ge=1)
     rate_limit_per_day: int = Field(default=10, ge=1)
     global_daily_call_limit: int = Field(default=40, ge=1)
+    development_rate_limit_per_minute: int = Field(default=10, ge=1)
+    development_rate_limit_per_day: int = Field(default=50, ge=1)
+    development_global_daily_call_limit: int = Field(default=20, ge=1)
     max_concurrent_generations: int = Field(default=2, ge=1)
     concurrency_lease_seconds: int = Field(default=90, ge=1)
 

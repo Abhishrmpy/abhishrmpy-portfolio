@@ -112,7 +112,7 @@ async def test_stream_sends_free_zero_price_payload_and_parses_sse() -> None:
         "model": "openrouter/free",
         "messages": MESSAGES,
         "stream": True,
-        "max_tokens": 500,
+        "max_tokens": 1000,
         "temperature": 0.3,
         "provider": ZERO_PRICE,
     }

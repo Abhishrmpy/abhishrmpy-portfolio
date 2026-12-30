@@ -50,6 +50,23 @@ def error_payload(
     return {"error": error}
 
 
+def format_retry_after(seconds: int) -> str:
+    total_seconds = max(1, int(seconds))
+    days, remainder = divmod(total_seconds, 86_400)
+    hours, remainder = divmod(remainder, 3_600)
+    minutes, secs = divmod(remainder, 60)
+    parts: list[str] = []
+    for amount, label in (
+        (days, "day"),
+        (hours, "hour"),
+        (minutes, "minute"),
+        (secs, "second"),
+    ):
+        if amount:
+            parts.append(f"{amount} {label}{'' if amount == 1 else 's'}")
+    return " ".join(parts)
+
+
 def _request_id(request: Request) -> str:
     state_id = getattr(request.state, "request_id", None)
     if state_id:
@@ -113,6 +130,7 @@ async def http_exception_handler(
 ) -> JSONResponse | HTMLResponse:
     request_id = _request_id(request)
     status_code = exc.status_code
+    headers = dict(exc.headers or {})
     if status_code == 404:
         code, title, message = "not_found", "Page not found", "The page you requested could not be found."
     elif status_code == 405:
@@ -120,13 +138,21 @@ async def http_exception_handler(
     elif status_code == 413:
         code, title, message = "payload_too_large", "Request too large", "The request body is too large."
     elif status_code == 429:
-        code, title, message = "rate_limited", "Slow down", "Too many requests. Please try again shortly."
+        code, title = "rate_limited", "Slow down"
+        message = "Too many requests. Please try again later."
+        retry_header = headers.get("Retry-After") or headers.get("retry-after")
+        if retry_header:
+            try:
+                retry_seconds = int(retry_header)
+            except ValueError:
+                retry_seconds = 0
+            if retry_seconds > 0:
+                message = f"Too many requests. Please try again in {format_retry_after(retry_seconds)}."
     elif status_code >= 500:
         code, title, message = "server_error", "Something went wrong", "An unexpected error occurred."
     else:
         code, title, message = "request_error", "Request error", "The request could not be completed."
 
-    headers = dict(exc.headers or {})
     if _is_api_request(request):
         return JSONResponse(
             error_payload(code, message, request_id),

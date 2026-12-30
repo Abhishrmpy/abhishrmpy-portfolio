@@ -382,6 +382,10 @@ def test_chat_preview_page_and_mode_switch() -> None:
     assert 'class="ai-back"' not in response.text
     assert 'aria-current="page"' in response.text
     assert 'href="/chat"' in home.text
+    assert "data-verified-links=" in response.text
+    for social in CONTENT.socials:
+        assert social.href in response.text
+    assert "https://leetcode.com/u/pkfTbSuB4Z/" in response.text
 
 
 def test_chat_preview_preserves_composer_and_safe_visual_markup() -> None:
@@ -424,6 +428,8 @@ def test_chat_preview_preserves_composer_and_safe_visual_markup() -> None:
     assert "AbhiGlyph" in script.text
     assert "SpeechRecognition" in script.text
     assert "webkitSpeechRecognition" in script.text
+    assert "formatRetryAfter" in script.text
+    assert "Retry-After" in script.text
     assert "getUserMedia" not in script.text
     assert "innerHTML" not in script.text
     assert "AbhiMarkdown" in markdown.text

@@ -285,6 +285,34 @@ def test_error_state_retry_and_regenerate(provider: Any, page: Page, base_url: s
     assert stored["messages"][1]["content"] == "Regenerated recovered answer."
 
 
+def test_rate_limit_error_shows_actual_retry_duration(page: Page, base_url: str) -> None:
+    def fulfill_rate_limit(route: Any) -> None:
+        route.fulfill(
+            status=429,
+            headers={"Content-Type": "application/json", "Retry-After": "78581"},
+            body=json.dumps(
+                {
+                    "error": {
+                        "code": "rate_limited",
+                        "message": "Too many requests. Please try again shortly.",
+                        "retryable": True,
+                    }
+                }
+            ),
+        )
+
+    page.route("**/api/chat", fulfill_rate_limit)
+    page.goto(f"{base_url}/chat")
+    page.locator("[data-ai-input]").fill("Hello")
+    page.locator("[data-ai-input]").press("Enter")
+
+    expected = "Too many requests. Please try again in 21 hours 49 minutes 41 seconds."
+    assistant = page.locator(".ai-message--assistant")
+    expect(assistant).to_have_attribute("data-status", "error")
+    expect(assistant.locator(".ai-message-error")).to_have_text(expected)
+    expect(page.locator(".ai-pending")).to_have_text(expected)
+
+
 def test_markdown_renders_safely_without_raw_html(provider: Any, page: Page, base_url: str) -> None:
     chunks = [
         "## Summary\n\n",
@@ -292,6 +320,8 @@ def test_markdown_renders_safely_without_raw_html(provider: Any, page: Page, bas
         "- One\n- Two\n\n",
         '```python\nprint("<tag>")\n```\n\n',
         "[GitHub](https://github.com/Abhishrmpy) ",
+        "[Fake LeetCode](https://leetcode.com/u/not-verified/) ",
+        "abhishrmpy127@gmail.com\n\n",
         "[bad](javascript:alert(1))\n\n",
         '<img src=x onerror="window.__xss=1">\n\n',
         "<script>window.__xss=1</script>",
@@ -313,12 +343,18 @@ def test_markdown_renders_safely_without_raw_html(provider: Any, page: Page, bas
     expect(bubble.locator("ul li").nth(1)).to_have_text("Two")
     expect(bubble.locator(".ai-code-head")).to_have_text("python")
     expect(bubble.locator(".ai-code-block code")).to_have_text('print("<tag>")')
-    expect(bubble.locator("a.ai-link")).to_have_count(1)
-    link = bubble.locator("a.ai-link")
+    expect(bubble.locator("a.ai-link")).to_have_count(2)
+    link = bubble.locator("a.ai-link").nth(0)
     expect(link).to_have_text("GitHub")
     expect(link).to_have_attribute("href", "https://github.com/Abhishrmpy")
     expect(link).to_have_attribute("target", "_blank")
     expect(link).to_have_attribute("rel", "noopener noreferrer")
+    email_link = bubble.locator("a.ai-link").nth(1)
+    expect(email_link).to_have_text("abhishrmpy127@gmail.com")
+    expect(email_link).to_have_attribute("href", "mailto:abhishrmpy127@gmail.com")
+    expect(email_link).not_to_have_attribute("target", "_blank")
+    expect(bubble.locator('a[href*="not-verified"]')).to_have_count(0)
+    expect(bubble).to_contain_text("Fake LeetCode")
     expect(bubble.locator('a[href^="javascript"]')).to_have_count(0)
     expect(bubble.locator("img")).to_have_count(0)
     expect(bubble.locator("script")).to_have_count(0)
@@ -326,6 +362,24 @@ def test_markdown_renders_safely_without_raw_html(provider: Any, page: Page, bas
     bubble_text = bubble.text_content() or ""
     assert "<img src=x onerror=" in bubble_text
     assert "<script>window.__xss=1</script>" in bubble_text
+
+
+def test_length_truncation_is_reported_instead_of_marked_complete(
+    provider: Any, page: Page, base_url: str
+) -> None:
+    provider.enqueue(tokens=["Partial answer before the cut"], finish_reason="length")
+    page.goto(f"{base_url}/chat")
+    page.locator("[data-ai-input]").fill("What are your skills?")
+    page.locator("[data-ai-input]").press("Enter")
+
+    assistant = page.locator(".ai-message--assistant")
+    expect(assistant).to_have_attribute("data-status", "error")
+    expect(assistant.locator(".ai-message-error")).to_have_text(
+        "The response reached the output limit before it finished. "
+        "Please try again or ask a more specific question."
+    )
+    expect(assistant.locator(".ai-message-bubble")).to_contain_text("Partial answer before the cut")
+    expect(assistant.locator('[data-message-action="retry"]')).to_be_visible()
 
 
 def test_conversation_storage_and_request_history_are_bounded(

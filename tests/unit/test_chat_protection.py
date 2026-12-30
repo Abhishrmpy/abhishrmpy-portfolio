@@ -15,8 +15,10 @@ from app.chat_protection import (
     LimitDecision,
     StoredAnswer,
     UpstashChatStore,
+    build_chat_protection,
 )
 from app.config import Settings
+from app.errors import format_retry_after
 from app.models.chat import ChatRequest
 
 KNOWLEDGE_DIR = Path(__file__).resolve().parents[2] / "knowledge"
@@ -36,9 +38,9 @@ def make_settings(**overrides: object) -> Settings:
 @pytest.mark.asyncio
 async def test_in_memory_rate_limit_enforces_minute_and_day_windows_atomically() -> None:
     settings = make_settings(
-        rate_limit_per_minute=2,
-        rate_limit_per_day=3,
-        global_daily_call_limit=10,
+        development_rate_limit_per_minute=2,
+        development_rate_limit_per_day=3,
+        development_global_daily_call_limit=10,
     )
     store = InMemoryChatStore(settings)
 
@@ -59,7 +61,7 @@ async def test_in_memory_rate_limit_enforces_minute_and_day_windows_atomically()
 
 @pytest.mark.asyncio
 async def test_in_memory_global_quota_counts_attempts_and_rolls_after_day() -> None:
-    settings = make_settings(global_daily_call_limit=2)
+    settings = make_settings(development_global_daily_call_limit=2)
     store = InMemoryChatStore(settings)
 
     assert (await store.consume_attempt("attempt-1", 0)).allowed is True
@@ -150,9 +152,9 @@ def test_cache_key_is_only_for_approved_faq_without_history() -> None:
 @pytest.mark.asyncio
 async def test_service_maps_limits_to_retry_after_and_scopes() -> None:
     settings = make_settings(
-        rate_limit_per_minute=1,
-        rate_limit_per_day=1,
-        global_daily_call_limit=1,
+        development_rate_limit_per_minute=1,
+        development_rate_limit_per_day=1,
+        development_global_daily_call_limit=1,
         max_concurrent_generations=1,
         concurrency_lease_seconds=30,
     )
@@ -192,6 +194,86 @@ async def test_service_fails_closed_without_store() -> None:
         await service.consume_provider_attempt("request")
     with pytest.raises(ChatProtectionUnavailableError):
         await service.get_cached_faq("cache-key")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("app_env", ["development", "test"])
+async def test_non_production_uses_isolated_in_memory_store_even_with_upstash_configured(
+    app_env: str,
+) -> None:
+    settings = make_settings(
+        app_env=app_env,
+        upstash_redis_rest_url="https://example.upstash.io",
+        upstash_redis_rest_token="test-token",
+    )
+    service = build_chat_protection(settings)
+
+    assert isinstance(service.store, InMemoryChatStore)
+    await service.aclose()
+
+
+@pytest.mark.asyncio
+async def test_production_uses_upstash_and_fails_closed_without_it() -> None:
+    configured = make_settings(
+        app_env="production",
+        enable_docs=False,
+        upstash_redis_rest_url="https://example.upstash.io",
+        upstash_redis_rest_token="test-token",
+    )
+    service = build_chat_protection(configured)
+    assert isinstance(service.store, UpstashChatStore)
+    await service.aclose()
+
+    missing = make_settings(
+        app_env="production",
+        enable_docs=False,
+        upstash_redis_rest_url="",
+        upstash_redis_rest_token=None,
+    )
+    unavailable_service = build_chat_protection(missing)
+    assert unavailable_service.store is None
+    await unavailable_service.aclose()
+
+
+@pytest.mark.asyncio
+async def test_in_memory_uses_separate_development_quotas() -> None:
+    settings = make_settings(
+        rate_limit_per_minute=1,
+        rate_limit_per_day=1,
+        global_daily_call_limit=1,
+        development_rate_limit_per_minute=2,
+        development_rate_limit_per_day=3,
+        development_global_daily_call_limit=2,
+    )
+    store = InMemoryChatStore(settings)
+
+    assert (await store.check_client_limit("client", "1", 0)).allowed is True
+    assert (await store.check_client_limit("client", "2", 0)).allowed is True
+    assert (await store.check_client_limit("client", "3", 0)).reason == "minute"
+    assert (await store.check_client_limit("client", "3", 60001)).allowed is True
+    day_denied = await store.check_client_limit("client", "4", 60001)
+    assert day_denied.reason == "day"
+    assert day_denied.retry_after_ms == DAY_MS - 60001
+
+    assert (await store.consume_attempt("attempt-1", 0)).allowed is True
+    assert (await store.consume_attempt("attempt-2", 0)).allowed is True
+    assert (await store.consume_attempt("attempt-3", 0)).allowed is False
+
+
+@pytest.mark.parametrize(
+    ("seconds", "expected"),
+    [
+        (1, "1 second"),
+        (60, "1 minute"),
+        (90, "1 minute 30 seconds"),
+        (3600, "1 hour"),
+        (78581, "21 hours 49 minutes 41 seconds"),
+        (86400, "1 day"),
+        (90061, "1 day 1 hour 1 minute 1 second"),
+    ],
+)
+def test_format_retry_after_uses_actual_remaining_duration(seconds: int, expected: str) -> None:
+    assert format_retry_after(seconds) == expected
 
 
 @pytest.mark.asyncio

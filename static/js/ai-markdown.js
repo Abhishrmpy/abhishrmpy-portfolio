@@ -1,8 +1,35 @@
 (function (global) {
   "use strict";
 
+  var verifiedLinks = null;
+
   function normalizeSource(source) {
     return String(source == null ? "" : source).replace(/\r\n?/g, "\n");
+  }
+
+  function setVerifiedLinks(links) {
+    if (!Array.isArray(links)) {
+      verifiedLinks = null;
+      return;
+    }
+    verifiedLinks = links
+      .filter(function (link) {
+        return typeof link === "string" && link.trim();
+      })
+      .map(function (link) {
+        return link.trim().replace(/\/+$/, "");
+      });
+  }
+
+  function isVerifiedHref(href) {
+    if (!verifiedLinks) {
+      return true;
+    }
+    if (/^\/(?!\/)/.test(href)) {
+      return true;
+    }
+    var normalized = String(href || "").trim().replace(/\/+$/, "");
+    return verifiedLinks.indexOf(normalized) !== -1;
   }
 
   function safeHref(raw) {
@@ -37,7 +64,7 @@
 
   function createLink(label, rawUrl, doc) {
     var href = safeHref(rawUrl);
-    if (!href) {
+    if (!href || !isVerifiedHref(href)) {
       return null;
     }
     var anchor = doc.createElement("a");
@@ -47,7 +74,7 @@
       anchor.setAttribute("target", "_blank");
       anchor.setAttribute("rel", "noopener noreferrer");
     }
-    appendInline(anchor, label, doc);
+    appendInline(anchor, label, doc, false);
     return anchor;
   }
 
@@ -96,8 +123,9 @@
     return index;
   }
 
-  function appendInline(parent, text, doc) {
+  function appendInline(parent, text, doc, allowLinks) {
     var value = String(text == null ? "" : text);
+    var linkify = allowLinks !== false;
     var buffer = "";
     var i = 0;
 
@@ -145,7 +173,7 @@
         continue;
       }
 
-      if (ch === "[") {
+      if (linkify && ch === "[") {
         var link = parseLinkAt(value, i);
         if (link) {
           flush();
@@ -180,7 +208,7 @@
             if (canClose) {
               flush();
               var emphasis = doc.createElement(doubled ? "strong" : "em");
-              appendInline(emphasis, value.slice(contentStart, close), doc);
+              appendInline(emphasis, value.slice(contentStart, close), doc, linkify);
               parent.appendChild(emphasis);
               i = close + marker.length;
               continue;
@@ -189,7 +217,7 @@
         }
       }
 
-      if (ch === "h" && (value.indexOf("http://", i) === i || value.indexOf("https://", i) === i)) {
+      if (linkify && ch === "h" && (value.indexOf("http://", i) === i || value.indexOf("https://", i) === i)) {
         var urlMatch = value.slice(i).match(/^https?:\/\/[^\s<>"']+/i);
         if (urlMatch) {
           var rawUrl = urlMatch[0];
@@ -207,6 +235,25 @@
               buffer += remainder;
             }
             i += rawUrl.length;
+            continue;
+          }
+        }
+      }
+
+      if (
+        linkify &&
+        /[A-Za-z0-9._%+-]/.test(ch) &&
+        (i === 0 || !/[A-Za-z0-9._%+-]/.test(value.charAt(i - 1)))
+      ) {
+        var emailMatch = value
+          .slice(i)
+          .match(/^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/);
+        if (emailMatch) {
+          var emailAnchor = createLink(emailMatch[0], "mailto:" + emailMatch[0], doc);
+          if (emailAnchor) {
+            flush();
+            parent.appendChild(emailAnchor);
+            i += emailMatch[0].length;
             continue;
           }
         }
@@ -370,5 +417,6 @@
     render: renderMarkdown,
     renderTo: renderTo,
     safeHref: safeHref,
+    setVerifiedLinks: setVerifiedLinks,
   };
 })(window);

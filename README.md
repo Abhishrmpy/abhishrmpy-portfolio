@@ -40,9 +40,10 @@ Copy `.env.example` to `.env` for local development. Never commit real environme
 | `ALLOWED_HOSTS` | `localhost,127.0.0.1,testserver` | Comma-separated Vercel/custom hostnames, no scheme |
 | `ENABLE_DOCS` | auto (`true` outside production) | `false` (recommended) |
 | `OPENROUTER_API_KEY` | empty | Secret; required only for LLM responses |
-| `OPENROUTER_MODEL` | `openrouter/free` | Optional; must be `openrouter/free` or a `:free` model ID |
-| `OPENROUTER_FALLBACK_MODELS` | empty | Optional comma-separated `openrouter/free` or `:free` model IDs |
+| `OPENROUTER_MODEL` | `particle-ai/particle-1:free` | Optional; must be an explicit `:free` model ID or `openrouter/free` |
+| `OPENROUTER_FALLBACK_MODELS` | `nvidia/nemotron-3-ultra-550b-a55b:free,nvidia/nemotron-3.5-super-vl:free` | Optional comma-separated `:free` model IDs |
 | `OPENROUTER_TOTAL_TIMEOUT` | `45.0` | Optional; keep at or below function timeout |
+| `OPENROUTER_MAX_TOKENS` | `1000` | Output token cap; kept within the existing total timeout budget |
 | `CHAT_API_ENABLED` | `false` | Safety gate for `POST /api/chat`; enable only after Upstash Redis is configured and verified in production |
 | `GITHUB_USERNAME` | `Abhishrmpy` | Optional GitHub login for contribution activity |
 | `GITHUB_TOKEN` | empty | Optional secret; GitHub GraphQL token with `read:user` for contribution activity |
@@ -51,21 +52,24 @@ Copy `.env.example` to `.env` for local development. Never commit real environme
 | `UPSTASH_REDIS_REST_TOKEN` | empty | Upstash standard token (not read-only), stored as a secret |
 | `UPSTASH_REDIS_TIMEOUT_SECONDS` | `5.0` | Timeout for each Upstash REST request |
 | `TRUST_PROXY_HEADERS` | `false` | Set `true` on Vercel so per-client limits use the Vercel client IP headers |
-| `RATE_LIMIT_PER_MINUTE` | `3` | Per-client requests per rolling minute |
-| `RATE_LIMIT_PER_DAY` | `10` | Per-client requests per rolling 24 hours |
-| `GLOBAL_DAILY_CALL_LIMIT` | `40` | Global provider attempts per rolling 24 hours, including fallbacks |
+| `RATE_LIMIT_PER_MINUTE` | `3` | Production per-client requests per rolling minute |
+| `RATE_LIMIT_PER_DAY` | `10` | Production per-client requests per rolling 24 hours |
+| `GLOBAL_DAILY_CALL_LIMIT` | `40` | Production global provider attempts per rolling 24 hours, including fallbacks |
+| `DEVELOPMENT_RATE_LIMIT_PER_MINUTE` | `10` | Local development in-memory requests per rolling minute |
+| `DEVELOPMENT_RATE_LIMIT_PER_DAY` | `50` | Local development in-memory requests per rolling 24 hours |
+| `DEVELOPMENT_GLOBAL_DAILY_CALL_LIMIT` | `20` | Local development in-memory provider attempts per rolling 24 hours |
 | `MAX_CONCURRENT_GENERATIONS` | `2` | Maximum simultaneous provider streams |
 | `CONCURRENCY_LEASE_SECONDS` | `90` | Expiring provider-stream lease duration |
 | `CACHE_ENABLED` | `true` | Enable approved FAQ response caching |
 | `CACHE_TTL_SECONDS` | `3600` | FAQ cache entry TTL |
 
-The OpenRouter integration is free-only: paid model IDs are rejected at startup, and requests send a zero-price `provider.max_price` restriction (`prompt`, `completion`, and `request` set to `0`). `POST /api/chat` is disabled by default and returns `503 chat_not_enabled` until `CHAT_API_ENABLED=true`. `GET /api/status` returns only non-sensitive provider, model, and knowledge status metadata.
+The OpenRouter integration is free-only: paid model IDs are rejected at startup, and requests send a zero-price `provider.max_price` restriction (`prompt`, `completion`, and `request` set to `0`). Explicit free models and fallbacks are used by default instead of relying on random `openrouter/free` routing. `POST /api/chat` is disabled by default and returns `503 chat_not_enabled` until `CHAT_API_ENABLED=true`. `GET /api/status` returns only non-sensitive provider, model, and knowledge status metadata. Assistant links are clickable only when they match verified portfolio knowledge, and responses cut off by the output limit are marked as incomplete instead of appearing finished.
 
 Additional timeout, rate-limit, body-size, and cache settings are listed in `.env.example`.
 
 ### Shared chat protections (M5)
 
-Production chat requires Upstash Redis REST storage. Without `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`, production fails closed with `503 chat_unavailable` before any provider request. Non-production environments use an in-memory store when Upstash is not configured; that store is per-process and is only for local development and tests.
+Production chat requires Upstash Redis REST storage. Without `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`, production fails closed with `503 chat_unavailable` before any provider request. Non-production environments always use an isolated in-memory store with separate development quotas, even when Upstash credentials are present in the local environment; that store is per-process and is only for local development and tests.
 
 To configure storage without entering payment details:
 
@@ -80,7 +84,7 @@ Protection details:
 - Redis Lua scripts atomically enforce each client's 3-request/minute and 10-request/day limits and the global 40-attempt/24-hour provider-attempt cap. Every outbound OpenRouter attempt counts, including fallbacks.
 - At most two provider streams run simultaneously. Each stream holds an expiring 90-second lease released when the stream finishes, errors, or is cancelled.
 - Only complete successful answers with `finish_reason=stop` for the four approved FAQ suggestions are cached, and only when request history is empty. Cache keys include the canonical messages (including knowledge-derived system prompt), model chain, and generation settings, so knowledge changes invalidate entries.
-- Limited requests return HTTP `429` with the existing JSON error envelope (`code: rate_limited`, `retryable: true`) and `Retry-After`. Missing or failing storage in production returns HTTP `503 chat_unavailable` with `Retry-After: 5`.
+- Limited requests return HTTP `429` with the existing JSON error envelope (`code: rate_limited`, `retryable: true`) and `Retry-After`. The error message includes the actual remaining retry duration instead of vague wording. Missing or failing storage in production returns HTTP `503 chat_unavailable` with `Retry-After: 5`.
 - Client identity is a hash of the request host. `TRUST_PROXY_HEADERS=true` uses trusted proxy headers (`x-vercel-forwarded-for`, `x-forwarded-for`, `x-real-ip`) and must only be enabled behind a proxy such as Vercel that overwrites them.
 
 ## Vercel deployment

@@ -250,11 +250,11 @@ class InMemoryChatStore:
         minute_entries = [stamp for stamp in minute_entries if stamp > now_ms - MINUTE_MS]
         day_entries = [stamp for stamp in day_entries if stamp > now_ms - DAY_MS]
 
-        if len(minute_entries) >= self.settings.rate_limit_per_minute:
+        if len(minute_entries) >= self.settings.development_rate_limit_per_minute:
             self._client_windows[client_key] = (minute_entries, day_entries)
             retry = minute_entries[0] + MINUTE_MS - now_ms if minute_entries else MINUTE_MS
             return LimitDecision(False, max(1, retry), "minute")
-        if len(day_entries) >= self.settings.rate_limit_per_day:
+        if len(day_entries) >= self.settings.development_rate_limit_per_day:
             self._client_windows[client_key] = (minute_entries, day_entries)
             retry = day_entries[0] + DAY_MS - now_ms if day_entries else DAY_MS
             return LimitDecision(False, max(1, retry), "day")
@@ -294,7 +294,7 @@ class InMemoryChatStore:
         self._global_attempts = [
             (stamp, attempt) for stamp, attempt in self._global_attempts if stamp > now_ms - DAY_MS
         ]
-        if len(self._global_attempts) >= self.settings.global_daily_call_limit:
+        if len(self._global_attempts) >= self.settings.development_global_daily_call_limit:
             retry = self._global_attempts[0][0] + DAY_MS - now_ms if self._global_attempts else DAY_MS
             return AttemptDecision(False, max(1, retry))
         self._global_attempts.append((now_ms, member))
@@ -556,10 +556,10 @@ def build_chat_protection(
     *,
     transport: httpx.AsyncBaseTransport | None = None,
 ) -> ChatProtectionService:
-    if settings.upstash_configured:
-        store: ChatStore | None = UpstashChatStore(settings, transport=transport)
-    elif settings.is_production:
-        store = None
+    if settings.is_production:
+        store: ChatStore | None = (
+            UpstashChatStore(settings, transport=transport) if settings.upstash_configured else None
+        )
     else:
         store = InMemoryChatStore(settings)
     return ChatProtectionService(settings, store)
