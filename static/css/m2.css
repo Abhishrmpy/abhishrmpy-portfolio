@@ -1651,7 +1651,7 @@ html.js .nb-greeting.is-typing .typing-caret {
   left: 50%;
   border: 1px dashed var(--rule-strong);
   border-radius: 50%;
-  opacity: 0.52;
+  opacity: 0.8;
   transform: translate(-50%, -50%);
   transition: opacity 0.5s var(--ease), transform 0.7s var(--ease);
 }
@@ -1666,10 +1666,6 @@ html.js .nb-greeting.is-typing .typing-caret {
   aspect-ratio: 1;
 }
 
-.orbit-stage[data-expanded="true"] .orbit-guide {
-  opacity: 0.8;
-}
-
 .orbit-items {
   position: absolute;
   inset: 0;
@@ -1682,48 +1678,49 @@ html.js .nb-greeting.is-typing .typing-caret {
   left: 50%;
   top: 50%;
   z-index: 1;
-  transform: translate(-50%, -50%) scale(0.92);
+  transform: translate(-50%, -50%) scale(1);
   transition: left 0.82s cubic-bezier(0.2, 0.8, 0.2, 1), top 0.82s cubic-bezier(0.2, 0.8, 0.2, 1),
     transform 0.45s var(--ease);
   transition-delay: calc(var(--i, 0) * 20ms);
 }
 
-.orbit-stage[data-expanded="true"] .orbit-item {
-  transform: translate(-50%, -50%) scale(1);
-}
-
-.orbit-stage[data-expanded="true"] .orbit-ring--inner .orbit-items {
+.orbit-ring--inner .orbit-items {
   animation: orbit-spin 34s linear infinite;
 }
 
-.orbit-stage[data-expanded="true"] .orbit-ring--outer .orbit-items {
-  animation: orbit-spin 52s linear infinite;
+.orbit-ring--outer .orbit-items {
+  animation: orbit-spin-reverse 52s linear infinite;
 }
 
-.orbit-stage[data-expanded="true"] .orbit-ring--inner .orbit-node {
+.orbit-ring--inner .orbit-node {
   animation: orbit-counter 34s linear infinite;
 }
 
-.orbit-stage[data-expanded="true"] .orbit-ring--outer .orbit-node {
-  animation: orbit-counter 52s linear infinite;
+.orbit-ring--outer .orbit-node {
+  animation: orbit-counter-reverse 52s linear infinite;
 }
 
-.orbit-stage[data-expanded="true"] .orbit-ring--inner .orbit-item:nth-child(1) { left: 50%; top: 24%; }
-.orbit-stage[data-expanded="true"] .orbit-ring--inner .orbit-item:nth-child(2) { left: 74.73%; top: 41.97%; }
-.orbit-stage[data-expanded="true"] .orbit-ring--inner .orbit-item:nth-child(3) { left: 65.28%; top: 71.03%; }
-.orbit-stage[data-expanded="true"] .orbit-ring--inner .orbit-item:nth-child(4) { left: 34.72%; top: 71.03%; }
-.orbit-stage[data-expanded="true"] .orbit-ring--inner .orbit-item:nth-child(5) { left: 25.27%; top: 41.97%; }
+.orbit-stage:hover .orbit-items,
+.orbit-stage:hover .orbit-node {
+  animation-play-state: paused;
+}
 
-.orbit-stage[data-expanded="true"] .orbit-ring--outer .orbit-item:nth-child(1) { left: 50%; top: 8%; }
-.orbit-stage[data-expanded="true"] .orbit-ring--outer .orbit-item:nth-child(2) { left: 74.68%; top: 16.02%; }
-.orbit-stage[data-expanded="true"] .orbit-ring--outer .orbit-item:nth-child(3) { left: 89.95%; top: 37.02%; }
-.orbit-stage[data-expanded="true"] .orbit-ring--outer .orbit-item:nth-child(4) { left: 89.95%; top: 62.98%; }
-.orbit-stage[data-expanded="true"] .orbit-ring--outer .orbit-item:nth-child(5) { left: 74.68%; top: 83.98%; }
-.orbit-stage[data-expanded="true"] .orbit-ring--outer .orbit-item:nth-child(6) { left: 50%; top: 92%; }
-.orbit-stage[data-expanded="true"] .orbit-ring--outer .orbit-item:nth-child(7) { left: 25.32%; top: 83.98%; }
-.orbit-stage[data-expanded="true"] .orbit-ring--outer .orbit-item:nth-child(8) { left: 10.05%; top: 62.98%; }
-.orbit-stage[data-expanded="true"] .orbit-ring--outer .orbit-item:nth-child(9) { left: 10.05%; top: 37.02%; }
-.orbit-stage[data-expanded="true"] .orbit-ring--outer .orbit-item:nth-child(10) { left: 25.32%; top: 16.02%; }
+.orbit-ring--inner .orbit-item:nth-child(1) { left: 50%; top: 24%; }
+.orbit-ring--inner .orbit-item:nth-child(2) { left: 74.73%; top: 41.97%; }
+.orbit-ring--inner .orbit-item:nth-child(3) { left: 65.28%; top: 71.03%; }
+.orbit-ring--inner .orbit-item:nth-child(4) { left: 34.72%; top: 71.03%; }
+.orbit-ring--inner .orbit-item:nth-child(5) { left: 25.27%; top: 41.97%; }
+
+.orbit-ring--outer .orbit-item:nth-child(1) { left: 50%; top: 8%; }
+.orbit-ring--outer .orbit-item:nth-child(2) { left: 74.68%; top: 16.02%; }
+.orbit-ring--outer .orbit-item:nth-child(3) { left: 89.95%; top: 37.02%; }
+.orbit-ring--outer .orbit-item:nth-child(4) { left: 89.95%; top: 62.98%; }
+.orbit-ring--outer .orbit-item:nth-child(5) { left: 74.68%; top: 83.98%; }
+.orbit-ring--outer .orbit-item:nth-child(6) { left: 50%; top: 92%; }
+.orbit-ring--outer .orbit-item:nth-child(7) { left: 25.32%; top: 83.98%; }
+.orbit-ring--outer .orbit-item:nth-child(8) { left: 10.05%; top: 62.98%; }
+.orbit-ring--outer .orbit-item:nth-child(9) { left: 10.05%; top: 37.02%; }
+.orbit-ring--outer .orbit-item:nth-child(10) { left: 25.32%; top: 16.02%; }
 
 .orbit-node {
   position: relative;
@@ -1878,36 +1875,15 @@ html.js .nb-greeting.is-typing .typing-caret {
   padding: 0;
   border: 4px solid var(--paper-raised);
   border-radius: 50%;
-  appearance: none;
   background: radial-gradient(circle at 34% 28%, #ffe29b, var(--sun) 68%, #e59a14);
   color: var(--sun-ink);
   font: inherit;
-  box-shadow: 0 14px 34px -16px rgba(31, 27, 22, 0.55), inset 0 -6px 12px -8px rgba(120, 70, 0, 0.45);
-  transform: translate(-50%, -50%);
-  cursor: pointer;
-  pointer-events: auto;
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
-  transition: transform 0.3s var(--ease), box-shadow 0.3s var(--ease);
-}
-
-.orbit-center:hover {
-  transform: translate(-50%, -50%) scale(1.03);
-  box-shadow: 0 16px 38px -16px rgba(31, 27, 22, 0.6), inset 0 -6px 12px -8px rgba(120, 70, 0, 0.45);
-}
-
-.orbit-center:active {
-  transform: translate(-50%, -50%) scale(0.98);
-}
-
-.orbit-center:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 5px;
-}
-
-.orbit-stage[data-expanded="true"] .orbit-center {
   box-shadow: 0 16px 38px -16px rgba(31, 27, 22, 0.6), inset 0 -6px 12px -8px rgba(120, 70, 0, 0.45),
     0 0 0 5px var(--sun-soft);
+  transform: translate(-50%, -50%);
+  cursor: default;
+  pointer-events: auto;
+  transition: box-shadow 0.3s var(--ease);
 }
 
 .orbit-center-icon {
@@ -4546,6 +4522,14 @@ html[data-motion="paused"] [data-underline] .doodle path {
 
 @keyframes orbit-counter {
   to { transform: rotate(-360deg); }
+}
+
+@keyframes orbit-spin-reverse {
+  to { transform: rotate(-360deg); }
+}
+
+@keyframes orbit-counter-reverse {
+  to { transform: rotate(360deg); }
 }
 
 @keyframes marquee-scroll {
