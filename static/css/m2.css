@@ -3482,21 +3482,41 @@ html.js .nb-greeting.is-typing .typing-caret {
 }
 
 .motion-footer-socials {
-  display: flex;
-  flex-wrap: wrap;
+  --footer-social-size: clamp(44px, 12vw, 52px);
+  --footer-social-gap: clamp(0.5rem, 2vw, 0.75rem);
+  display: grid;
+  grid-template-columns: repeat(4, var(--footer-social-size));
   justify-content: center;
-  gap: 0.45rem;
+  justify-items: center;
+  align-items: center;
+  gap: var(--footer-social-gap);
+  max-width: 100%;
   margin-top: clamp(1.3rem, 2.6vw, 1.9rem);
   list-style: none;
 }
 
+.motion-footer-socials li {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+}
+
 .motion-footer-socials .social-link[data-compact="true"] {
+  width: var(--footer-social-size);
+  height: var(--footer-social-size);
   background: rgba(255, 255, 255, 0.04);
 }
 
 .motion-footer-socials .social-link[data-compact="true"] .social-icon {
+  width: var(--footer-social-size);
+  height: var(--footer-social-size);
   border-color: var(--band-line);
   color: var(--band-fg);
+}
+
+.motion-footer-socials .social-icon svg {
+  width: clamp(16px, 4.2vw, 18px);
+  height: clamp(16px, 4.2vw, 18px);
 }
 
 .motion-footer-socials .social-link[data-compact="true"]:hover {
@@ -4553,6 +4573,12 @@ html[data-motion="paused"] [data-underline] .doodle path {
 /* ==========================================================================
    Responsive
    ========================================================================== */
+
+@media (min-width: 961px) {
+  .motion-footer-socials {
+    grid-template-columns: repeat(8, var(--footer-social-size));
+  }
+}
 
 @media (max-width: 1100px) {
   .topbar-greeting {
