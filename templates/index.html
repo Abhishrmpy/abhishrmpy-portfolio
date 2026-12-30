@@ -274,9 +274,9 @@
       {% set center_name = 'Python' if 'Python' in ns.skill_names else (ns.skill_names[0] if ns.skill_names else '') %}
 
       <div class="orbit-wrap">
-        <div class="orbit-stage" id="skills-orbit" data-orbit data-expanded="false">
+        <div class="orbit-stage" id="skills-orbit" data-orbit>
           <div class="orbit-toolbar">
-            <p class="orbit-caption mini-label">Stacked by default · expands into orbit</p>
+            <p class="orbit-caption mini-label">Always in orbit · hover to pause</p>
           </div>
 
           <div class="orbit-field" id="orbit-field" data-orbit-field>
@@ -309,14 +309,14 @@
             </div>
 
             {% if center_name %}
-            <button class="orbit-center orbit-core" type="button" data-orbit-toggle data-orbit-center aria-expanded="false" aria-controls="skills-orbit" aria-label="Expand technology skills">
+            <div class="orbit-center orbit-core" data-orbit-center>
               <span class="orbit-center-icon">{{ tech_icon(center_name, 'PY') }}</span>
               <span class="orbit-center-label">{{ center_name }}</span>
-            </button>
+            </div>
             {% endif %}
           </div>
 
-          <p class="orbit-hint">Click, tap, or press Enter or Space on the {{ center_name or 'center' }} logo to expand the orbit. The full readable list sits below.</p>
+          <p class="orbit-hint">The technology logos orbit automatically; hover to pause. The full readable list sits below.</p>
         </div>
 
         <div class="skills-index" aria-label="Complete technical skills">

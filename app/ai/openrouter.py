@@ -248,6 +248,7 @@ class OpenRouterService:
         messages: list[dict[str, str]],
         *,
         on_attempt: Callable[[], Awaitable[None]] | None = None,
+        total_timeout: float | None = None,
     ) -> OpenRouterStream:
         if not self.settings.llm_enabled:
             raise OpenRouterNotConfiguredError("OpenRouter is not configured.")
@@ -255,7 +256,12 @@ class OpenRouterService:
         if not chain:
             raise OpenRouterNotConfiguredError("No free OpenRouter model is configured.")
 
-        budget = max(self.settings.openrouter_total_timeout, 0.1)
+        if total_timeout is not None:
+            if total_timeout <= 0:
+                raise OpenRouterTimeoutError()
+            budget = total_timeout
+        else:
+            budget = max(self.settings.openrouter_total_timeout, 0.1)
         deadline = time.monotonic() + budget
         url = f"{self.settings.openrouter_base_url.rstrip('/')}/chat/completions"
         last_error: OpenRouterProviderError | None = None

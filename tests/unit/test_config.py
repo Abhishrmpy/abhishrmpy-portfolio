@@ -27,6 +27,7 @@ def test_defaults_are_free_only_and_chat_endpoint_gated() -> None:
     assert settings.openrouter_fallback_models == ""
     assert settings.openrouter_total_timeout == 45.0
     assert settings.chat_api_enabled is False
+    assert settings.upstash_redis_timeout_seconds == 5.0
     assert settings.llm_enabled is False
     assert settings.model_chain == ["openrouter/free"]
     assert settings.fallback_models == []

@@ -475,7 +475,7 @@ def client_main_js() -> str:
         return client.get("/static/js/main.js").text
 
 
-def test_skills_orbit_uses_clickable_python_core_without_toggle_button() -> None:
+def test_skills_orbit_auto_rotates_with_static_python_core_and_no_toggle_button() -> None:
     with TestClient(make_app()) as client:
         home = client.get("/")
         css = client.get("/static/css/m2.css").text
@@ -484,15 +484,25 @@ def test_skills_orbit_uses_clickable_python_core_without_toggle_button() -> None
     assert home.status_code == 200
     body = home.text
     assert 'id="skills-orbit"' in body
-    assert 'class="orbit-center orbit-core"' in body
-    assert 'type="button"' in body
-    assert "data-orbit-toggle" in body
-    assert 'aria-expanded="false"' in body
-    assert 'aria-controls="skills-orbit"' in body
-    assert 'aria-label="Expand technology skills"' in body
+    orbit_wrap = re.search(r'<div class="orbit-wrap">.*?<div class="skills-index"', body, re.S)
+    assert orbit_wrap is not None
+    orbit_html = orbit_wrap.group(0)
+    assert 'class="orbit-center orbit-core"' in orbit_html
+    assert "<button" not in orbit_html
+    assert 'type="button"' not in orbit_html
+    assert "data-orbit-toggle" not in body
+    assert "aria-expanded" not in orbit_html
+    assert "aria-controls" not in orbit_html
+    assert "Expand technology skills" not in body
+    assert "Always in orbit" in orbit_html
+    assert "Stacked by default" not in body
+    assert "expands into orbit" not in body
+    assert "Click, tap, or press Enter or Space" not in body
+    assert "orbit automatically; hover to pause" in orbit_html
     assert 'class="orbit-toggle"' not in body
     assert "orbit-toggle-open" not in body
     assert ".orbit-toggle" not in css
+    assert "data-expanded" not in css
     orbit_stage = re.search(r"\.orbit-stage \{[^}]*\}", css)
     assert orbit_stage is not None
     orbit_stage_rule = orbit_stage.group(0)
@@ -502,16 +512,45 @@ def test_skills_orbit_uses_clickable_python_core_without_toggle_button() -> None
     assert "box-shadow: none;" in orbit_stage_rule
     assert "radial-gradient" not in orbit_stage_rule
     assert "var(--paper-raised)" not in orbit_stage_rule
-    assert "Click, tap, or press Enter or Space" in body
+    assert ".orbit-ring--inner .orbit-item:nth-child(1)" in css
+    assert ".orbit-ring--outer .orbit-item:nth-child(10)" in css
+    assert re.search(
+        r"\.orbit-ring--inner \.orbit-items \{\s*animation: orbit-spin 34s linear infinite;", css
+    )
+    assert re.search(
+        r"\.orbit-ring--outer \.orbit-items \{\s*animation: orbit-spin-reverse 52s linear infinite;", css
+    )
+    assert re.search(
+        r"\.orbit-ring--inner \.orbit-node \{\s*animation: orbit-counter 34s linear infinite;", css
+    )
+    assert re.search(
+        r"\.orbit-ring--outer \.orbit-node \{\s*animation: orbit-counter-reverse 52s linear infinite;", css
+    )
+    assert re.search(
+        r"\.orbit-stage:hover \.orbit-items,\s*\.orbit-stage:hover \.orbit-node \{\s*"
+        r"animation-play-state: paused;",
+        css,
+    )
+    assert "@keyframes orbit-spin-reverse" in css
+    assert "@keyframes orbit-counter-reverse" in css
+    reduced_motion = css.split("@media (prefers-reduced-motion: reduce)")[1]
+    assert ".orbit-items" in reduced_motion
+    assert ".orbit-node" in reduced_motion
+    assert "animation: none !important;" in reduced_motion
+    center_rule = re.search(r"\.orbit-center \{[^}]*\}", css)
+    assert center_rule is not None
+    assert "cursor: default;" in center_rule.group(0)
+    assert "cursor: pointer;" not in center_rule.group(0)
     assert "pointerenter" not in script
     assert "pointerleave" not in script
     assert "mouseenter" not in script
     assert "focusin" not in script
-    assert 'orbit.classList.toggle("is-expanded", expanded);' in script
-    assert 'toggle.setAttribute("aria-expanded"' in script
-    assert 'toggle.dataset.orbitInitialized === "true"' in script
-    assert "setExpanded(false);" in script
-    assert 'toggle.addEventListener("click"' in script
+    assert 'orbit.classList.toggle("is-expanded", expanded);' not in script
+    assert "setExpanded" not in script
+    assert "data-orbit-toggle" not in script
+    assert "aria-expanded" not in script
+    assert 'toggle.addEventListener("click"' not in script
+    assert 'item.style.setProperty("--i", String(index));' in script
     assert 'document.addEventListener("DOMContentLoaded"' in script
     assert "AbhiAI" in client_chat_js()
 

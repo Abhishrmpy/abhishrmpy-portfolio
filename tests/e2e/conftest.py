@@ -71,7 +71,13 @@ class FakeOpenRouter:
     def enqueue(self, **behavior: Any) -> None:
         self.behaviors.append(behavior)
 
-    async def open_stream(self, messages: list[dict[str, str]], *, on_attempt: Any = None) -> FakeStream:
+    async def open_stream(
+        self,
+        messages: list[dict[str, str]],
+        *,
+        on_attempt: Any = None,
+        total_timeout: float | None = None,
+    ) -> FakeStream:
         self.requests.append([dict(message) for message in messages])
         if on_attempt is not None:
             await on_attempt()
@@ -109,6 +115,8 @@ def chat_server() -> Any:
         github_token=None,
         openrouter_api_key="test-key",
         chat_api_enabled=True,
+        upstash_redis_rest_url="",
+        upstash_redis_rest_token=None,
         _env_file=None,
     )
     app = create_app(settings)

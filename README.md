@@ -49,7 +49,7 @@ Copy `.env.example` to `.env` for local development. Never commit real environme
 | `GITHUB_CACHE_TTL` | `1800` | Optional GitHub activity cache TTL in seconds |
 | `UPSTASH_REDIS_REST_URL` | empty | Upstash Redis REST URL from the database Connect/REST API section |
 | `UPSTASH_REDIS_REST_TOKEN` | empty | Upstash standard token (not read-only), stored as a secret |
-| `UPSTASH_REDIS_TIMEOUT_SECONDS` | `3.0` | Timeout for each Upstash REST request |
+| `UPSTASH_REDIS_TIMEOUT_SECONDS` | `5.0` | Timeout for each Upstash REST request |
 | `TRUST_PROXY_HEADERS` | `false` | Set `true` on Vercel so per-client limits use the Vercel client IP headers |
 | `RATE_LIMIT_PER_MINUTE` | `3` | Per-client requests per rolling minute |
 | `RATE_LIMIT_PER_DAY` | `10` | Per-client requests per rolling 24 hours |
