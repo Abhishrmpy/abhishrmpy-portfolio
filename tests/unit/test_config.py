@@ -98,3 +98,42 @@ def test_llm_is_enabled_only_with_key_and_free_model() -> None:
     assert make_settings(openrouter_api_key="test-key").llm_enabled is True
     assert make_settings(openrouter_api_key="").llm_enabled is False
     assert make_settings(openrouter_api_key="test-key", openrouter_model="").llm_enabled is False
+
+
+@pytest.mark.parametrize(
+    ("raw_url", "raw_token", "expected_url", "expected_token"),
+    [
+        (
+            ' "https://example.upstash.io/" ',
+            ' "secret-token" ',
+            "https://example.upstash.io",
+            "secret-token",
+        ),
+        (
+            "'https://example.upstash.io'",
+            "'secret-token'",
+            "https://example.upstash.io",
+            "secret-token",
+        ),
+        (
+            "https://example.upstash.io",
+            "secret-token",
+            "https://example.upstash.io",
+            "secret-token",
+        ),
+    ],
+)
+def test_upstash_credentials_strip_wrapping_quotes_and_whitespace(
+    raw_url: str,
+    raw_token: str,
+    expected_url: str,
+    expected_token: str,
+) -> None:
+    settings = make_settings(
+        upstash_redis_rest_url=raw_url,
+        upstash_redis_rest_token=raw_token,
+    )
+
+    assert settings.upstash_url == expected_url
+    assert settings.upstash_token == expected_token
+    assert settings.upstash_configured is True

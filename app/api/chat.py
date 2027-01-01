@@ -114,6 +114,34 @@ def _protection_unavailable_error() -> AppError:
     )
 
 
+def _protection_failure_fields(exc: ChatProtectionUnavailableError) -> dict[str, object]:
+    cause = exc.__cause__
+    root: BaseException | None = cause
+    while root is not None and root.__cause__ is not None:
+        root = root.__cause__
+    upstream_status = getattr(cause, "upstream_status", None)
+    if upstream_status is None:
+        upstream_status = getattr(root, "upstream_status", None)
+    redis_error_code = getattr(cause, "error_code", None) or getattr(root, "error_code", None)
+    return {
+        "error_type": type(exc).__name__,
+        "cause_type": type(cause).__name__ if cause is not None else None,
+        "root_cause_type": type(root).__name__ if root is not None else None,
+        "upstream_status": upstream_status,
+        "redis_error_code": redis_error_code,
+    }
+
+
+def _log_protection_unavailable(exc: ChatProtectionUnavailableError) -> None:
+    logger.warning(
+        "AI chat protection storage unavailable",
+        extra={
+            "event": "chat_protection_unavailable",
+            **_protection_failure_fields(exc),
+        },
+    )
+
+
 def _error_event(code: str, message: str, *, retryable: bool) -> dict[str, str]:
     payload = ErrorEvent(error=ErrorDetail(code=code, message=message, retryable=retryable))
     return {"event": "error", "data": payload.model_dump_json()}
@@ -227,10 +255,7 @@ async def chat(request: Request, body: ChatRequest) -> EventSourceResponse:
         )
         raise _rate_limit_app_error(exc) from exc
     except ChatProtectionUnavailableError as exc:
-        logger.warning(
-            "AI chat protection storage unavailable",
-            extra={"event": "chat_protection_unavailable"},
-        )
+        _log_protection_unavailable(exc)
         raise _protection_unavailable_error() from exc
 
     knowledge = request.app.state.knowledge.get()
@@ -251,10 +276,7 @@ async def chat(request: Request, body: ChatRequest) -> EventSourceResponse:
         )
         raise _rate_limit_app_error(exc) from exc
     except ChatProtectionUnavailableError as exc:
-        logger.warning(
-            "AI chat protection storage unavailable",
-            extra={"event": "chat_protection_unavailable"},
-        )
+        _log_protection_unavailable(exc)
         raise _protection_unavailable_error() from exc
 
     service: OpenRouterService = request.app.state.openrouter
@@ -337,10 +359,7 @@ async def chat(request: Request, body: ChatRequest) -> EventSourceResponse:
         )
         raise _rate_limit_app_error(exc) from exc
     except ChatProtectionUnavailableError as exc:
-        logger.warning(
-            "AI chat protection storage unavailable",
-            extra={"event": "chat_protection_unavailable"},
-        )
+        _log_protection_unavailable(exc)
         raise _protection_unavailable_error() from exc
     finally:
         if not lease_handed_off:

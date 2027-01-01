@@ -13,6 +13,13 @@ def _split_csv(value: str) -> list[str]:
     return [part.strip() for part in value.split(",") if part.strip()]
 
 
+def strip_wrapping_quotes(value: str) -> str:
+    cleaned = value.strip()
+    if len(cleaned) >= 2 and cleaned[0] == cleaned[-1] and cleaned[0] in {"'", '"'}:
+        return cleaned[1:-1].strip()
+    return cleaned
+
+
 def _is_free_model(model: str) -> bool:
     return model == "openrouter/free" or model.endswith(":free")
 
@@ -129,13 +136,13 @@ class Settings(BaseSettings):
 
     @property
     def upstash_url(self) -> str:
-        return self.upstash_redis_rest_url.strip().rstrip("/")
+        return strip_wrapping_quotes(self.upstash_redis_rest_url).rstrip("/")
 
     @property
     def upstash_token(self) -> str:
         if self.upstash_redis_rest_token is None:
             return ""
-        return self.upstash_redis_rest_token.get_secret_value().strip()
+        return strip_wrapping_quotes(self.upstash_redis_rest_token.get_secret_value())
 
     @property
     def upstash_configured(self) -> bool:

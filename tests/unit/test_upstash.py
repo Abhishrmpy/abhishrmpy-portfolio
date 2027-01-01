@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 from pathlib import Path
 
@@ -304,3 +305,76 @@ async def test_upstash_store_fails_closed_on_redis_error() -> None:
     with pytest.raises(ChatProtectionUnavailableError):
         await store.check_client_limit("client-hash", "member", 1000)
     await store.aclose()
+
+
+@pytest.mark.asyncio
+async def test_upstash_client_strips_quoted_credentials_before_request() -> None:
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return httpx.Response(200, json={"result": "PONG"})
+
+    client = UpstashRedisClient(
+        '"https://example.upstash.io/"',
+        "'test-upstash-token'",
+        timeout=1.0,
+        transport=httpx.MockTransport(handler),
+    )
+    try:
+        assert await client.command("PING") == "PONG"
+    finally:
+        await client.aclose()
+
+    assert str(requests[0].url) == "https://example.upstash.io"
+    assert requests[0].headers["authorization"] == "Bearer test-upstash-token"
+
+
+@pytest.mark.asyncio
+async def test_upstash_client_records_upstream_status_on_http_error() -> None:
+    client = make_client(httpx.MockTransport(lambda request: httpx.Response(401, json={"error": "no"})))
+    try:
+        with pytest.raises(UpstashRedisError) as exc_info:
+            await client.command("PING")
+    finally:
+        await client.aclose()
+
+    assert exc_info.value.upstream_status == 401
+    assert "test-upstash-token" not in str(exc_info.value)
+
+
+@pytest.mark.asyncio
+async def test_upstash_client_records_sanitized_redis_error_code() -> None:
+    client = make_client(
+        httpx.MockTransport(
+            lambda request: httpx.Response(
+                200,
+                json={"error": "WRONGPASS invalid or missing auth token. test-upstash-token"},
+            )
+        )
+    )
+    try:
+        with pytest.raises(UpstashRedisError) as exc_info:
+            await client.command("EVAL", "return {1}", 0)
+    finally:
+        await client.aclose()
+
+    assert exc_info.value.upstream_status == 200
+    assert exc_info.value.error_code == "WRONGPASS"
+    assert "test-upstash-token" not in str(exc_info.value)
+
+
+def test_upstash_client_recreates_http_client_across_event_loops() -> None:
+    requests: list[list[object]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(json.loads(request.content))
+        return httpx.Response(200, json={"result": "PONG"})
+
+    client = make_client(httpx.MockTransport(handler))
+
+    assert asyncio.run(client.command("PING")) == "PONG"
+    assert asyncio.run(client.command("PING")) == "PONG"
+    asyncio.run(client.aclose())
+
+    assert requests == [["PING"], ["PING"]]
