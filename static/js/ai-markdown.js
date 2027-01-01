@@ -55,6 +55,10 @@
       return value;
     }
 
+    if (/^tel:\+?[0-9]{7,15}$/.test(value)) {
+      return value;
+    }
+
     if (value.charAt(0) === "/" && value.charAt(1) !== "/" && value.charAt(1) !== "\\") {
       return value;
     }

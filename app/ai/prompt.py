@@ -216,7 +216,7 @@ def _format_socials(content: SiteContent) -> list[str]:
     for link in content.socials:
         details = link.href
         if link.display and link.display != link.href:
-            label = "address" if link.kind == "email" else "handle"
+            label = "number" if link.kind == "phone" else "address" if link.kind == "email" else "handle"
             details += f" ({label}: {link.display})"
         markdown_link = f"[{link.platform}]({link.href})"
         lines.append(f"- {link.platform}: {details} | Markdown: {markdown_link}")

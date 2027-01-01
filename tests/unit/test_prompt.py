@@ -87,6 +87,8 @@ def test_social_links_keep_exact_platform_urls_and_handles(site_content) -> None
     assert "- YouTube: https://www.youtube.com/@abhishrmpy (handle: @abhishrmpy)" in prompt
     assert "- Instagram: https://www.instagram.com/abhishrm.py/ (handle: @abhishrm.py)" in prompt
     assert "- Email: mailto:abhishrmpy127@gmail.com (address: abhishrmpy127@gmail.com)" in prompt
+    assert "- Phone: tel:+917209535761 (number: 7209535761)" in prompt
+    assert "Markdown: [Phone](tel:+917209535761)" in prompt
     assert "Markdown: [GitHub](https://github.com/Abhishrmpy)" in prompt
     assert "Markdown: [LinkedIn](https://www.linkedin.com/in/abhishrmpy/)" in prompt
     assert "Markdown: [LeetCode](https://leetcode.com/u/pkfTbSuB4Z/)" in prompt

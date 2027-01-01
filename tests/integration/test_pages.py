@@ -169,7 +169,7 @@ def test_home_renders_all_social_links_from_knowledge() -> None:
             assert 'target="_blank"' in anchor.group(0)
             assert 'rel="noopener noreferrer"' in anchor.group(0)
         else:
-            assert social.href.startswith("mailto:")
+            assert social.href.startswith(("mailto:", "tel:"))
 
     assert "LinkedIn" in body
     assert "YouTube" in body

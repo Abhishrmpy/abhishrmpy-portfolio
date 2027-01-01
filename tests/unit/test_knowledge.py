@@ -16,6 +16,7 @@ from app.knowledge.markdown import (
 )
 from app.knowledge.parsers import (
     parse_about,
+    parse_phone,
     parse_problem_solving,
     parse_projects,
     parse_socials,
@@ -101,13 +102,18 @@ def test_projects_are_proposed_and_have_derived_diagrams(knowledge_dir: Path) ->
 def test_socials_are_grouped(knowledge_dir: Path) -> None:
     content = load_site_content(knowledge_dir)
 
-    assert [link.kind for link in content.primary_socials] == ["github", "linkedin", "email"]
+    assert [link.kind for link in content.primary_socials] == ["github", "linkedin", "email", "phone"]
     assert [link.kind for link in content.technical_socials] == ["leetcode", "devpost"]
     assert [link.kind for link in content.social_socials] == ["x", "youtube", "instagram"]
     email = content.email_link
     assert email is not None
     assert email.href == "mailto:abhishrmpy127@gmail.com"
     assert email.external is False
+    phone = content.phone_link
+    assert phone is not None
+    assert phone.href == "tel:+917209535761"
+    assert phone.display == "7209535761"
+    assert phone.external is False
     assert content.leetcode_url == "https://leetcode.com/u/pkfTbSuB4Z/"
 
 
@@ -254,6 +260,21 @@ def test_parse_socials_hides_empty_and_rejects_bad_urls() -> None:
         parse_socials("## GitHub\n- URL: ftp://example.com\n")
     with pytest.raises(KnowledgeError):
         parse_socials("## Email\n- Address: not-an-email\n")
+
+
+def test_parse_phone_normalizes_and_validates() -> None:
+    phone = parse_phone("7209535761")
+    assert phone is not None
+    assert phone.href == "tel:+917209535761"
+    assert phone.display == "7209535761"
+    assert phone.kind == "phone"
+    assert phone.group == "primary"
+    assert parse_phone("<!-- hidden -->\n") is None
+    assert parse_phone("+91 72095 35761").href == "tel:+917209535761"
+    with pytest.raises(KnowledgeError):
+        parse_phone("not-a-number")
+    with pytest.raises(KnowledgeError):
+        parse_phone("123")
 
 
 def test_parse_problem_solving_supports_future_statistics() -> None:

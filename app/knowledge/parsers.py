@@ -32,6 +32,7 @@ _SIMPLE_KV_RE = re.compile(r"^\s*[-*]\s+(?P<key>[^:]+?):\s*(?P<value>.*?)\s*$")
 _BULLET_RE = re.compile(r"^\s*[-*]\s+(?P<item>.+?)\s*$")
 _TITLE_SPLIT_RE = re.compile(r"\s+[—–]\s+")
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+_PHONE_ALLOWED_RE = re.compile(r"^[+\d\s().-]+$")
 
 
 class KnowledgeError(Exception):
@@ -346,6 +347,67 @@ def parse_socials(raw: str, source: str = "social-links.md") -> list[SocialLink]
     return links
 
 
+def parse_phone(raw: str, source: str = "phonenum.md") -> SocialLink | None:
+    text = strip_html_comments(raw).strip()
+    if not text:
+        return None
+    if not _PHONE_ALLOWED_RE.match(text):
+        raise KnowledgeError(source, "Phone number must contain only digits and phone punctuation")
+    digits = re.sub(r"\D", "", text)
+    if text.startswith("+"):
+        if not 8 <= len(digits) <= 15:
+            raise KnowledgeError(source, "Phone number must contain 8 to 15 digits")
+        return SocialLink(
+            platform="Phone",
+            kind="phone",
+            group="primary",
+            href=f"tel:+{digits}",
+            display=f"+{digits}",
+            external=False,
+        )
+    if text.startswith("00"):
+        digits = digits[2:]
+        if not 8 <= len(digits) <= 15:
+            raise KnowledgeError(source, "Phone number must contain 8 to 15 digits")
+        return SocialLink(
+            platform="Phone",
+            kind="phone",
+            group="primary",
+            href=f"tel:+{digits}",
+            display=f"+{digits}",
+            external=False,
+        )
+    digits = digits.lstrip("0")
+    if len(digits) == 10:
+        return SocialLink(
+            platform="Phone",
+            kind="phone",
+            group="primary",
+            href=f"tel:+91{digits}",
+            display=digits,
+            external=False,
+        )
+    if len(digits) == 12 and digits.startswith("91"):
+        return SocialLink(
+            platform="Phone",
+            kind="phone",
+            group="primary",
+            href=f"tel:+{digits}",
+            display=digits[2:],
+            external=False,
+        )
+    if 8 <= len(digits) <= 15:
+        return SocialLink(
+            platform="Phone",
+            kind="phone",
+            group="primary",
+            href=f"tel:+{digits}",
+            display=digits,
+            external=False,
+        )
+    raise KnowledgeError(source, "Phone number must contain 8 to 15 digits")
+
+
 def _status_from_value(value: str | None, project_name: str, source: str) -> ProjectStatus:
     if value is None or not value.strip():
         raise KnowledgeError(
@@ -562,6 +624,16 @@ def load_site_content(knowledge_dir: Path) -> SiteContent:
     experience = _guard("experience.md", lambda: parse_experience(read("experience.md")))
     projects = _guard("projects.md", lambda: parse_projects(read("projects.md")))
     socials = _guard("social-links.md", lambda: parse_socials(read("social-links.md")))
+    phone_path = knowledge_dir / "my-resume" / "phonenum.md"
+    if not phone_path.is_file():
+        phone_path = knowledge_dir / "phonenum.md"
+    if phone_path.is_file():
+        phone = _guard(
+            phone_path.name,
+            lambda: parse_phone(_read_text(phone_path, phone_path.name), phone_path.name),
+        )
+        if phone is not None:
+            socials.append(phone)
     problem_solving = (
         _guard("problem-solving.md", lambda: parse_problem_solving(read("problem-solving.md")))
         if (knowledge_dir / "problem-solving.md").is_file()

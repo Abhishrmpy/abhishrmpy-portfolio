@@ -205,6 +205,10 @@ class SiteContent(BaseModel):
         return next((link for link in self.socials if link.kind == "email"), None)
 
     @property
+    def phone_link(self) -> SocialLink | None:
+        return next((link for link in self.socials if link.kind == "phone"), None)
+
+    @property
     def has_problem_solving(self) -> bool:
         return self.problem_solving.has_content or self.leetcode_url is not None
 
