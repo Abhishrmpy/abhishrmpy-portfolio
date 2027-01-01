@@ -462,3 +462,13 @@ def test_production_fails_closed_when_redis_is_unavailable(
     assert "test-secret" not in response.text
     assert "upstash-secret-token" not in response.text
     assert "upstash-secret-token" not in caplog.text
+    failure_records = [
+        record for record in caplog.records if getattr(record, "event", None) == "chat_protection_unavailable"
+    ]
+    assert len(failure_records) == 1
+    record = failure_records[0]
+    assert record.error_type == "ChatProtectionUnavailableError"
+    assert record.cause_type == "UpstashRedisError"
+    assert record.root_cause_type == "UpstashRedisError"
+    assert record.upstream_status == 503
+    assert record.redis_error_code is None
